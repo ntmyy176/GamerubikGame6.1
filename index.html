@@ -1,0 +1,2283 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Rubik Toán 6 — Ôn Tập Cuối Học Kì 1</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Be Vietnam Pro -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --cube-size: 252px;
+      --cube-half: 126px;
+    }
+    @media (min-width: 640px) {
+      :root {
+        --cube-size: 300px;
+        --cube-half: 150px;
+      }
+    }
+    @media (min-width: 1024px) {
+      :root {
+        --cube-size: 324px;
+        --cube-half: 162px;
+      }
+    }
+
+    body {
+      font-family: 'Be Vietnam Pro', sans-serif;
+      background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #0f172a 100%);
+      color: #f8fafc;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* 3D Rubik Scene */
+    .rubik-scene {
+      width: var(--cube-size);
+      height: var(--cube-size);
+      perspective: 1100px;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      cursor: grab;
+    }
+    .rubik-scene:active {
+      cursor: grabbing;
+    }
+
+    .rubik-cube {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      transform-style: preserve-3d;
+      transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .rubik-cube.dragging {
+      transition: none;
+    }
+    .rubik-cube.celebrating {
+      animation: cubeCelebrate 4s linear infinite;
+    }
+
+    @keyframes cubeCelebrate {
+      0% { transform: rotateX(-25deg) rotateY(0deg); }
+      100% { transform: rotateX(-25deg) rotateY(360deg); }
+    }
+
+    .cube-face {
+      position: absolute;
+      width: var(--cube-size);
+      height: var(--cube-size);
+      background: #0b1120;
+      border-radius: 16px;
+      padding: 8px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      gap: 6px;
+      box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.08), 0 10px 30px rgba(0, 0, 0, 0.45);
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+
+    /* 6 Faces positioning */
+    .face-front  { transform: rotateY(0deg) translateZ(var(--cube-half)); }
+    .face-back   { transform: rotateY(180deg) translateZ(var(--cube-half)); }
+    .face-right  { transform: rotateY(90deg) translateZ(var(--cube-half)); }
+    .face-left   { transform: rotateY(-90deg) translateZ(var(--cube-half)); }
+    .face-top    { transform: rotateX(90deg) translateZ(var(--cube-half)); }
+    .face-bottom { transform: rotateX(-90deg) translateZ(var(--cube-half)); }
+
+    /* Individual Rubik Tile */
+    .rubik-tile {
+      border-radius: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      font-weight: 800;
+      box-shadow: inset 0 3px 6px rgba(255,255,255,0.35), inset 0 -4px 6px rgba(0,0,0,0.25);
+      transition: transform 0.35s ease, filter 0.2s ease, box-shadow 0.2s ease;
+      transform-style: preserve-3d;
+    }
+
+    .rubik-tile.interactive {
+      cursor: pointer;
+    }
+    .rubik-tile.interactive:hover {
+      filter: brightness(1.12);
+      transform: scale(0.96);
+      box-shadow: 0 0 14px rgba(255, 255, 255, 0.55), inset 0 3px 6px rgba(255,255,255,0.4);
+    }
+
+    .rubik-tile.tile-flip {
+      animation: tileFlip3D 0.65s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    @keyframes tileFlip3D {
+      0% { transform: rotateY(0deg) scale(1); }
+      50% { transform: rotateY(180deg) scale(1.12); }
+      100% { transform: rotateY(360deg) scale(1); }
+    }
+
+    .tile-badge-q {
+      animation: softPulse 2s infinite;
+    }
+    @keyframes softPulse {
+      0%, 100% { transform: scale(1); opacity: 0.95; }
+      50% { transform: scale(1.1); opacity: 1; }
+    }
+
+    /* Official Rubik Color Palette */
+    .c-red    { background: linear-gradient(145deg, #ef4444, #b91c1c); color: #ffffff; }
+    .c-blue   { background: linear-gradient(145deg, #3b82f6, #1d4ed8); color: #ffffff; }
+    .c-green  { background: linear-gradient(145deg, #22c55e, #15803d); color: #ffffff; }
+    .c-yellow { background: linear-gradient(145deg, #facc15, #ca8a04); color: #1e293b; }
+    .c-orange { background: linear-gradient(145deg, #fb923c, #ea580c); color: #ffffff; }
+    .c-white  { background: linear-gradient(145deg, #f8fafc, #cbd5e1); color: #0f172a; }
+
+    /* Wrong tile state */
+    .tile-wrong {
+      background: linear-gradient(145deg, #334155, #1e293b) !important;
+      color: #f87171 !important;
+      box-shadow: inset 0 0 0 2px rgba(248, 113, 113, 0.5) !important;
+    }
+
+    /* Glassmorphism panels */
+    .glass-card {
+      background: rgba(30, 41, 59, 0.74);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.6); }
+    ::-webkit-scrollbar-thumb { background: rgba(99, 102, 241, 0.5); border-radius: 99px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(99, 102, 241, 0.8); }
+  </style>
+</head>
+<body class="flex flex-col min-h-screen selection:bg-indigo-500 selection:text-white">
+
+  <!-- ==================== HEADER & NAVIGATION ==================== -->
+  <header class="sticky top-0 z-40 glass-card border-b border-white/10">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand Logo -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 p-1.5 shadow-lg shadow-indigo-500/30 grid grid-cols-2 gap-0.5">
+          <span class="rounded-sm bg-red-500"></span>
+          <span class="rounded-sm bg-yellow-400"></span>
+          <span class="rounded-sm bg-blue-500"></span>
+          <span class="rounded-sm bg-green-500"></span>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight bg-gradient-to-r from-white via-indigo-200 to-amber-200 bg-clip-text text-transparent">
+            Rubik Toán 6
+          </h1>
+          <p class="text-[11px] text-slate-400 font-medium hidden sm:block">Ôn tập Cuối Học Kì 1 • 5 Mã Đề Chuẩn</p>
+        </div>
+      </div>
+
+      <!-- 3 Main Navigation Tabs -->
+      <nav class="flex items-center gap-1.5 bg-slate-900/70 p-1 rounded-xl border border-white/10">
+        <button id="tabBtn-play" type="button" class="tab-btn px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all bg-indigo-600 text-white shadow-md">
+          🎮 Chơi Game
+        </button>
+        <button id="tabBtn-leaderboard" type="button" class="tab-btn px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all text-slate-300 hover:text-white hover:bg-white/10">
+          🏆 Bảng Xếp Hạng
+        </button>
+        <button id="tabBtn-teacher" type="button" class="tab-btn px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all text-slate-300 hover:text-white hover:bg-white/10">
+          👩‍🏫 Giáo viên
+        </button>
+      </nav>
+
+      <!-- Sound Toggle & Connection Status -->
+      <div class="flex items-center gap-2">
+        <span id="dbStatusBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-semibold bg-slate-800 text-slate-300 border border-white/10">
+          <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span> Đang kết nối...
+        </span>
+        <button id="soundToggleBtn" type="button" title="Bật/Tắt âm thanh" class="p-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 border border-white/10 text-sm transition-all">
+          🔊
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN CONTENT ==================== -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-5">
+
+    <!-- =========================================================
+         TAB 1: CHƠI GAME (START SCREEN + 3D RUBIK GAMEPLAY)
+    ========================================================== -->
+    <section id="tab-play" class="tab-section">
+
+      <!-- 1A. START SCREEN (REGISTRATION & ONLINE GATE) -->
+      <div id="startScreen" class="max-w-2xl mx-auto mt-2 sm:mt-4">
+        <div class="glass-card rounded-3xl p-5 sm:p-8 shadow-2xl border border-indigo-500/20">
+          <div class="text-center mb-6">
+            <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-200 text-xs font-bold mb-3">
+              ✨ Ôn tập Cuối Học Kì 1 • 5 Mã Đề — 12 Câu/Đề
+            </div>
+            <h2 class="text-2xl sm:text-3xl font-black text-white mb-2">Sẵn sàng giải mã khối Rubik?</h2>
+            <p class="text-sm text-slate-300">Nhập Họ và tên, chọn Lớp, chọn Mã đề và đảm bảo chế độ Online để lưu điểm!</p>
+          </div>
+
+          <!-- STORAGE STATUS & ONLINE SWITCH PANEL (DIRECT IN TAB 1, NO PIN) -->
+          <div id="startStoragePanel" class="rounded-2xl p-4 mb-5 bg-rose-950/35 border border-rose-400/40 transition-all">
+            <div class="flex flex-wrap items-center justify-between gap-2.5">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-xs font-extrabold uppercase tracking-wider text-slate-200">💾 Trạng thái lưu trữ:</span>
+                <span id="startStorageBadge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-rose-500/20 text-rose-300 border border-rose-400/40">
+                  <span class="w-2 h-2 rounded-full bg-rose-400 animate-pulse"></span> Đang kiểm tra kết nối...
+                </span>
+              </div>
+              <div class="flex items-center gap-2">
+                <button id="btnEnableOnline" type="button"
+                  class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white font-extrabold text-xs shadow-md transition-all">
+                  🌐 Bật chế độ Online
+                </button>
+              </div>
+            </div>
+            <p id="startStorageDesc" class="text-xs text-slate-300 mt-2 leading-relaxed">
+              Đang tự động kết nối máy chủ lưu trữ kết quả học tập...
+            </p>
+
+            <!-- INLINE FIREBASE CONFIG ACCORDION (NO MODAL, NO PIN) -->
+            <div id="inlineFirebasePanel" class="hidden mt-4 pt-4 border-t border-white/10 space-y-3">
+              <div class="text-xs text-slate-300 leading-relaxed bg-slate-900/70 p-3 rounded-xl border border-white/5">
+                <p class="font-bold text-indigo-300 mb-1">🌐 Cấu hình Firebase để đồng bộ Online (khi chạy file rời):</p>
+                <p>Tạo project miễn phí tại <b>console.firebase.google.com</b> (bật Firestore + Anonymous Auth), sau đó dán đoạn JSON <code>firebaseConfig</code> vào ô bên dưới:</p>
+              </div>
+              <textarea id="inlineFirebaseInput" rows="5" placeholder='{"apiKey": "...", "authDomain": "...", "projectId": "...", "storageBucket": "...", "messagingSenderId": "...", "appId": "..."}'
+                class="w-full p-3 rounded-xl bg-slate-950 border border-slate-700 focus:border-indigo-400 text-xs font-mono text-emerald-300 outline-none"></textarea>
+              <p id="inlineFbMsg" class="hidden text-xs font-semibold"></p>
+              <div class="flex flex-wrap items-center justify-end gap-2">
+                <button id="btnCloseInlineFb" type="button" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold">
+                  Đóng
+                </button>
+                <button id="btnClearInlineFb" type="button" class="px-3.5 py-2 rounded-xl bg-rose-900/60 hover:bg-rose-800/70 text-rose-200 text-xs font-bold">
+                  Xóa cấu hình cũ
+                </button>
+                <button id="btnSaveInlineFb" type="button" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black shadow-md">
+                  💾 Lưu & Kết nối Online
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <form id="startForm" class="space-y-5">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label for="studentNameInput" class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5">Họ và tên *</label>
+                <input id="studentNameInput" type="text" required maxlength="50" placeholder="Nhập họ và tên của bạn..."
+                  class="w-full px-4 py-3 rounded-xl bg-slate-900/80 border border-slate-700 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-500/30 outline-none text-white font-medium placeholder-slate-500 transition-all" />
+              </div>
+              <div>
+                <label for="studentClassSelect" class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5">Lớp *</label>
+                <select id="studentClassSelect"
+                  class="w-full px-4 py-3 rounded-xl bg-slate-900/80 border border-slate-700 focus:border-indigo-400 outline-none text-white font-medium">
+                  <option value="6.1">Lớp 6.1</option>
+                  <option value="6.4">Lớp 6.4</option>
+                  <option value="6.5">Lớp 6.5</option>
+                  <option value="6.6">Lớp 6.6</option>
+                  <option value="8.3">Lớp 8.3</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- 5 Exam Codes Selection -->
+            <div>
+              <label class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-2">Chọn Mã đề ôn tập (12 câu/đề)</label>
+              <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                <label class="cursor-pointer">
+                  <input type="radio" name="examCode" value="de1" checked class="peer hidden" />
+                  <div class="p-3 rounded-2xl bg-slate-900/70 border-2 border-slate-700 peer-checked:border-indigo-400 peer-checked:bg-indigo-500/20 transition-all text-center">
+                    <div class="text-lg mb-0.5">📘</div>
+                    <div class="font-extrabold text-sm text-white">Đề 1</div>
+                    <div class="text-[11px] text-slate-400">12 câu</div>
+                  </div>
+                </label>
+                <label class="cursor-pointer">
+                  <input type="radio" name="examCode" value="de2" class="peer hidden" />
+                  <div class="p-3 rounded-2xl bg-slate-900/70 border-2 border-slate-700 peer-checked:border-emerald-400 peer-checked:bg-emerald-500/20 transition-all text-center">
+                    <div class="text-lg mb-0.5">📗</div>
+                    <div class="font-extrabold text-sm text-white">Đề 2</div>
+                    <div class="text-[11px] text-slate-400">12 câu</div>
+                  </div>
+                </label>
+                <label class="cursor-pointer">
+                  <input type="radio" name="examCode" value="de3" class="peer hidden" />
+                  <div class="p-3 rounded-2xl bg-slate-900/70 border-2 border-slate-700 peer-checked:border-amber-400 peer-checked:bg-amber-500/20 transition-all text-center">
+                    <div class="text-lg mb-0.5">📙</div>
+                    <div class="font-extrabold text-sm text-white">Đề 3</div>
+                    <div class="text-[11px] text-slate-400">12 câu</div>
+                  </div>
+                </label>
+                <label class="cursor-pointer">
+                  <input type="radio" name="examCode" value="de4" class="peer hidden" />
+                  <div class="p-3 rounded-2xl bg-slate-900/70 border-2 border-slate-700 peer-checked:border-rose-400 peer-checked:bg-rose-500/20 transition-all text-center">
+                    <div class="text-lg mb-0.5">📕</div>
+                    <div class="font-extrabold text-sm text-white">Đề 4</div>
+                    <div class="text-[11px] text-slate-400">12 câu</div>
+                  </div>
+                </label>
+                <label class="cursor-pointer col-span-2 sm:col-span-1">
+                  <input type="radio" name="examCode" value="de5" class="peer hidden" />
+                  <div class="p-3 rounded-2xl bg-slate-900/70 border-2 border-slate-700 peer-checked:border-purple-400 peer-checked:bg-purple-500/20 transition-all text-center">
+                    <div class="text-lg mb-0.5">📓</div>
+                    <div class="font-extrabold text-sm text-white">Đề 5</div>
+                    <div class="text-[11px] text-slate-400">12 câu</div>
+                  </div>
+                </label>
+              </div>
+            </div>
+
+            <!-- 6 Topics Preview -->
+            <div class="bg-slate-900/50 rounded-2xl p-4 border border-white/5">
+              <div class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2.5">6 Mặt Rubik — 12 Câu Hỏi Trắc Nghiệm (2 câu/mặt):</div>
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs font-semibold">
+                <div class="flex items-center gap-2"><span class="w-3.5 h-3.5 rounded bg-red-500 shrink-0"></span> Câu 1–2: Tập hợp & SNT</div>
+                <div class="flex items-center gap-2"><span class="w-3.5 h-3.5 rounded bg-blue-500 shrink-0"></span> Câu 3–4: Chia hết, Ước-Bội</div>
+                <div class="flex items-center gap-2"><span class="w-3.5 h-3.5 rounded bg-green-500 shrink-0"></span> Câu 5–6: Thứ tự & Trục số</div>
+                <div class="flex items-center gap-2"><span class="w-3.5 h-3.5 rounded bg-yellow-400 shrink-0"></span> Câu 7–8: So sánh & Số đối</div>
+                <div class="flex items-center gap-2"><span class="w-3.5 h-3.5 rounded bg-orange-500 shrink-0"></span> Câu 9–10: Hình học & S</div>
+                <div class="flex items-center gap-2"><span class="w-3.5 h-3.5 rounded bg-slate-100 shrink-0"></span> Câu 11–12: Tính đối xứng</div>
+              </div>
+            </div>
+
+            <!-- START BUTTON (LOCKED UNTIL ONLINE) -->
+            <div>
+              <button id="btnStartGame" type="submit" disabled
+                class="w-full py-4 rounded-2xl bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 text-white font-black text-base sm:text-lg shadow-xl shadow-indigo-500/30 transition-all disabled:opacity-45 disabled:cursor-not-allowed disabled:grayscale hover:brightness-110 active:scale-[0.98]">
+                🚀 Bắt đầu xoay Rubik
+              </button>
+              <p id="offlineStartWarning" class="mt-2.5 text-center text-xs font-bold text-amber-300 bg-amber-500/10 border border-amber-400/30 rounded-xl px-3 py-2">
+                ⚠️ Vui lòng bật chế độ Online ở trên để đảm bảo kết quả học tập được lưu lại trước khi bắt đầu chơi.
+              </p>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- 1B. ACTIVE GAMEPLAY SCREEN -->
+      <div id="gameScreen" class="hidden">
+        <!-- Top HUD Bar -->
+        <div class="glass-card rounded-2xl p-3 sm:p-4 mb-5 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-indigo-500/20 border border-indigo-400/30 flex items-center justify-center text-lg font-black text-indigo-300">
+              👤
+            </div>
+            <div>
+              <div id="hudStudentName" class="font-extrabold text-sm sm:text-base text-white">Học sinh</div>
+              <div class="text-xs text-slate-400"><span id="hudStudentClass">Lớp 6.1</span> • <span id="hudExamLabel">Đề 1</span></div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 sm:gap-4">
+            <div class="px-3 py-1.5 rounded-xl bg-slate-900/80 border border-white/10 text-center">
+              <div class="text-[10px] text-slate-400 uppercase font-bold">Điểm số</div>
+              <div id="hudScore" class="text-base sm:text-lg font-black text-amber-400">0</div>
+            </div>
+            <div class="px-3 py-1.5 rounded-xl bg-slate-900/80 border border-white/10 text-center">
+              <div class="text-[10px] text-slate-400 uppercase font-bold">Chuỗi 🔥</div>
+              <div id="hudStreak" class="text-base sm:text-lg font-black text-orange-400">0</div>
+            </div>
+            <div class="px-3 py-1.5 rounded-xl bg-slate-900/80 border border-white/10 text-center">
+              <div class="text-[10px] text-slate-400 uppercase font-bold">Tiến độ</div>
+              <div id="hudProgress" class="text-base sm:text-lg font-black text-emerald-400">0/12</div>
+            </div>
+            <div class="px-3 py-1.5 rounded-xl bg-slate-900/80 border border-white/10 text-center min-w-[74px]">
+              <div class="text-[10px] text-slate-400 uppercase font-bold">Thời gian</div>
+              <div id="hudTimer" class="text-base sm:text-lg font-black text-sky-400 font-mono">00:00</div>
+            </div>
+            <button id="btnFinishEarly" type="button"
+              class="px-3.5 py-2.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-200 font-bold text-xs sm:text-sm transition-all">
+              Nộp bài
+            </button>
+          </div>
+        </div>
+
+        <!-- Main Game Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <!-- 3D RUBIK STAGE -->
+          <div class="lg:col-span-7 glass-card rounded-3xl p-5 sm:p-8 flex flex-col items-center justify-center relative overflow-hidden">
+            <div class="text-center mb-4">
+              <span id="activeFaceBadge" class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-extrabold bg-red-500/20 border border-red-400/40 text-red-200">
+                🟥 Mặt Đỏ: Tập hợp & Số nguyên tố
+              </span>
+              <p class="text-xs text-slate-400 mt-2">Kéo chuột / vuốt tay để xoay 360° • Bấm vào ô <b>Câu 1–12</b> để trả lời</p>
+            </div>
+
+            <!-- 3D Cube Container -->
+            <div class="my-6 sm:my-10 flex items-center justify-center">
+              <div id="rubikScene" class="rubik-scene">
+                <div id="rubikCube" class="rubik-cube">
+                  <!-- 6 Faces injected by JS -->
+                </div>
+              </div>
+            </div>
+
+            <!-- Quick Rotate Buttons (6 Colors) -->
+            <div class="w-full max-w-lg mt-2">
+              <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 text-center mb-2">Xoay nhanh tới từng mặt:</div>
+              <div id="quickFaceButtons" class="grid grid-cols-3 sm:grid-cols-6 gap-2"></div>
+            </div>
+          </div>
+
+          <!-- RIGHT PANEL -->
+          <div class="lg:col-span-5 space-y-4">
+            <div class="glass-card rounded-3xl p-5">
+              <h3 class="font-extrabold text-base text-white mb-3 flex items-center gap-2">
+                📊 Tiến độ 6 mặt Rubik
+              </h3>
+              <div id="faceProgressList" class="space-y-3"></div>
+            </div>
+
+            <div class="glass-card rounded-3xl p-5 bg-indigo-950/40 border-indigo-500/20">
+              <h3 class="font-extrabold text-sm text-indigo-200 mb-2">💡 Luật tính điểm Rubik Toán 6</h3>
+              <ul class="text-xs text-slate-300 space-y-1.5 leading-relaxed">
+                <li>• Mỗi câu trả lời <b>Đúng</b>: <b>+100 điểm</b> và ô Rubik tự động xoay về đúng màu chuẩn!</li>
+                <li>• <b>Chuỗi trả lời đúng (Combo)</b>: Cộng thêm <b>+20 điểm × chuỗi</b> cho mỗi câu đúng liên tiếp.</li>
+                <li>• Trả lời <b>Sai</b>: Hiện đáp án đúng + lời giải thích ngắn gọn để em rút kinh nghiệm.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         TAB 2: BẢNG XẾP HẠNG (REALTIME LEADERBOARD)
+    ========================================================== -->
+    <section id="tab-leaderboard" class="tab-section hidden">
+      <div class="glass-card rounded-3xl p-5 sm:p-7">
+        <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+          <div>
+            <h2 class="text-2xl font-black text-white flex items-center gap-2">🏆 Bảng Xếp Hạng Rubik Toán 6</h2>
+            <p class="text-xs sm:text-sm text-slate-400 mt-1">Cập nhật trực tiếp theo thời gian thực từ hệ thống</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="lbFilterClass" class="px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs sm:text-sm font-semibold text-white">
+              <option value="ALL">Tất cả các lớp</option>
+              <option value="6.1">Lớp 6.1</option>
+              <option value="6.4">Lớp 6.4</option>
+              <option value="6.5">Lớp 6.5</option>
+              <option value="6.6">Lớp 6.6</option>
+              <option value="8.3">Lớp 8.3</option>
+            </select>
+            <select id="lbFilterExam" class="px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs sm:text-sm font-semibold text-white">
+              <option value="ALL">Tất cả Mã đề</option>
+              <option value="de1">📘 Đề 1</option>
+              <option value="de2">📗 Đề 2</option>
+              <option value="de3">📙 Đề 3</option>
+              <option value="de4">📕 Đề 4</option>
+              <option value="de5">📓 Đề 5</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-white/10 text-xs uppercase tracking-wider text-slate-400">
+                <th class="py-3 px-3">Hạng</th>
+                <th class="py-3 px-3">Họ và tên</th>
+                <th class="py-3 px-3">Lớp</th>
+                <th class="py-3 px-3">Mã đề</th>
+                <th class="py-3 px-3 text-right">Điểm</th>
+                <th class="py-3 px-3 text-center">Đúng / 12</th>
+                <th class="py-3 px-3 text-right">Thời gian</th>
+              </tr>
+            </thead>
+            <tbody id="leaderboardBody" class="divide-y divide-white/5 text-sm">
+              <tr>
+                <td colspan="7" class="py-10 text-center text-slate-400">Đang tải dữ liệu bảng xếp hạng...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         TAB 3: QUẢN LÝ KẾT QUẢ (GIÁO VIÊN — NO FIREBASE CONFIG HERE)
+    ========================================================== -->
+    <section id="tab-teacher" class="tab-section hidden">
+      <!-- PIN Lock Screen (NO PIN HINT SHOWN) -->
+      <div id="teacherPinLock" class="max-w-md mx-auto mt-6 glass-card rounded-3xl p-6 sm:p-8 text-center">
+        <div class="w-14 h-14 mx-auto rounded-2xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-2xl mb-4">
+          🔐
+        </div>
+        <h2 class="text-xl font-black text-white mb-1">Khu vực Giáo viên</h2>
+        <p class="text-xs text-slate-400 mb-5">Vui lòng nhập mã PIN bảo mật để xem thống kê và xuất bảng điểm.</p>
+        <form id="teacherPinForm" class="space-y-3">
+          <input id="teacherPinInput" type="password" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="••••"
+            class="w-full text-center tracking-widest text-lg font-bold px-4 py-3 rounded-xl bg-slate-900 border border-slate-700 focus:border-amber-400 outline-none text-white" />
+          <p id="teacherPinError" class="hidden text-xs text-rose-400 font-semibold">Mã PIN không chính xác, vui lòng thử lại!</p>
+          <button type="submit" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black transition-all">
+            Mở khóa
+          </button>
+        </form>
+      </div>
+
+      <!-- Teacher Dashboard -->
+      <div id="teacherDashboard" class="hidden space-y-6">
+        <!-- Top Stats Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="glass-card rounded-2xl p-5">
+            <div class="text-xs font-bold uppercase text-slate-400">Tổng lượt làm bài</div>
+            <div id="statTotalAttempts" class="text-3xl font-black text-white mt-1">0</div>
+          </div>
+          <div class="glass-card rounded-2xl p-5">
+            <div class="text-xs font-bold uppercase text-slate-400">Điểm trung bình</div>
+            <div id="statAvgScore" class="text-3xl font-black text-amber-400 mt-1">0</div>
+          </div>
+          <div class="glass-card rounded-2xl p-5">
+            <div class="text-xs font-bold uppercase text-slate-400">Tỷ lệ đúng trung bình</div>
+            <div id="statAvgAccuracy" class="text-3xl font-black text-emerald-400 mt-1">0%</div>
+          </div>
+        </div>
+
+        <!-- Topic Mastery Bar Chart -->
+        <div class="glass-card rounded-3xl p-5 sm:p-6">
+          <h3 class="font-extrabold text-base text-white mb-1">📈 Tỷ lệ trả lời đúng theo từng chủ đề Toán 6</h3>
+          <p class="text-xs text-slate-400 mb-4">Giúp giáo viên nhận diện nhanh mảng kiến thức học sinh còn yếu để ôn tập kịp thời.</p>
+          <div id="teacherTopicChart" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+        </div>
+
+        <!-- Student Results Table + Controls -->
+        <div class="glass-card rounded-3xl p-5 sm:p-6">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+            <h3 class="font-extrabold text-lg text-white">📋 Danh sách kết quả học sinh</h3>
+            <div class="flex flex-wrap items-center gap-2">
+              <input id="teacherSearchInput" type="text" placeholder="Tìm theo họ và tên..."
+                class="px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs sm:text-sm text-white outline-none focus:border-indigo-400" />
+              <select id="teacherFilterClass" class="px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs sm:text-sm font-semibold text-white">
+                <option value="ALL">Tất cả các lớp</option>
+                <option value="6.1">Lớp 6.1</option>
+                <option value="6.4">Lớp 6.4</option>
+                <option value="6.5">Lớp 6.5</option>
+                <option value="6.6">Lớp 6.6</option>
+                <option value="8.3">Lớp 8.3</option>
+              </select>
+              <select id="teacherFilterExam" class="px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs sm:text-sm font-semibold text-white">
+                <option value="ALL">Tất cả Mã đề</option>
+                <option value="de1">Đề 1</option>
+                <option value="de2">Đề 2</option>
+                <option value="de3">Đề 3</option>
+                <option value="de4">Đề 4</option>
+                <option value="de5">Đề 5</option>
+              </select>
+              <button id="btnExportCsv" type="button"
+                class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs sm:text-sm shadow-md transition-all">
+                📥 Xuất file CSV (Excel)
+              </button>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-white/10 text-xs uppercase tracking-wider text-slate-400">
+                  <th class="py-3 px-3">Thời gian nộp</th>
+                  <th class="py-3 px-3">Họ và tên</th>
+                  <th class="py-3 px-3">Lớp</th>
+                  <th class="py-3 px-3">Mã đề</th>
+                  <th class="py-3 px-3 text-right">Điểm</th>
+                  <th class="py-3 px-3 text-center">Đúng / 12</th>
+                  <th class="py-3 px-3 text-right">TG làm</th>
+                  <th class="py-3 px-3 text-center">Xóa</th>
+                </tr>
+              </thead>
+              <tbody id="teacherTableBody" class="divide-y divide-white/5 text-sm">
+                <tr>
+                  <td colspan="8" class="py-10 text-center text-slate-400">Chưa có dữ liệu học sinh.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- 1. QUESTION MODAL -->
+  <div id="questionModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="glass-card bg-slate-900 border border-white/15 rounded-3xl max-w-2xl w-full p-5 sm:p-7 shadow-2xl my-auto">
+      <div class="flex items-center justify-between gap-2 mb-4">
+        <span id="qModalTopicBadge" class="px-3 py-1 rounded-full text-xs font-extrabold bg-red-500/20 text-red-200 border border-red-400/30">
+          Chủ đề
+        </span>
+        <button id="qModalCloseBtn" type="button" class="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold">✕</button>
+      </div>
+
+      <div id="qModalText" class="text-base sm:text-lg font-bold text-white leading-relaxed mb-4"></div>
+
+      <!-- Optional Visual SVG Container -->
+      <div id="qModalVisual" class="hidden mb-5 bg-slate-950/70 border border-white/10 rounded-2xl p-3 sm:p-4 flex items-center justify-center overflow-x-auto"></div>
+
+      <div id="qModalOptions" class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4"></div>
+
+      <!-- Feedback Box -->
+      <div id="qModalFeedback" class="hidden rounded-2xl p-4 mb-4 text-sm">
+        <div id="qFeedbackTitle" class="font-extrabold mb-1"></div>
+        <div id="qFeedbackExplain" class="text-slate-200 leading-relaxed"></div>
+      </div>
+
+      <div id="qModalFooter" class="hidden flex justify-end">
+        <button id="qModalContinueBtn" type="button" class="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-sm transition-all">
+          Tiếp tục xoay Rubik →
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. SUMMARY MODAL (END OF GAME) -->
+  <div id="summaryModal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="glass-card bg-slate-900 border border-indigo-400/30 rounded-3xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl my-auto">
+      <div class="text-center mb-6">
+        <div class="text-5xl mb-2">🎉</div>
+        <h2 class="text-2xl sm:text-3xl font-black text-white">Hoàn thành Rubik Toán 6!</h2>
+        <p id="sumSaveStatus" class="text-xs font-semibold text-emerald-400 mt-1">☁️ Đã tự động lưu kết quả lên Bảng Xếp Hạng!</p>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
+        <div class="bg-slate-800/80 rounded-2xl p-3.5 text-center border border-white/5">
+          <div class="text-[11px] text-slate-400 font-bold uppercase">Tổng điểm</div>
+          <div id="sumScore" class="text-2xl font-black text-amber-400 mt-1">0</div>
+        </div>
+        <div class="bg-slate-800/80 rounded-2xl p-3.5 text-center border border-white/5">
+          <div class="text-[11px] text-slate-400 font-bold uppercase">Số câu đúng</div>
+          <div id="sumCorrect" class="text-2xl font-black text-emerald-400 mt-1">0/12</div>
+        </div>
+        <div class="bg-slate-800/80 rounded-2xl p-3.5 text-center border border-white/5">
+          <div class="text-[11px] text-slate-400 font-bold uppercase">Chính xác</div>
+          <div id="sumAccuracy" class="text-2xl font-black text-indigo-400 mt-1">0%</div>
+        </div>
+        <div class="bg-slate-800/80 rounded-2xl p-3.5 text-center border border-white/5">
+          <div class="text-[11px] text-slate-400 font-bold uppercase">Thời gian</div>
+          <div id="sumTime" class="text-2xl font-black text-sky-400 mt-1">00:00</div>
+        </div>
+      </div>
+
+      <div class="bg-slate-800/50 rounded-2xl p-4 mb-6 border border-white/5">
+        <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">Kết quả chi tiết theo 6 chủ đề:</div>
+        <div id="sumTopicBreakdown" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs"></div>
+      </div>
+
+      <div class="flex flex-wrap justify-center gap-3">
+        <button id="btnPlayAgain" type="button" class="px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-sm transition-all">
+          🔄 Chơi lượt mới
+        </button>
+        <button id="btnViewLeaderboard" type="button" class="px-6 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm transition-all">
+          🏆 Xem Bảng Xếp Hạng
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. CUSTOM CONFIRM MODAL (NO browser confirm/alert) -->
+  <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-card bg-slate-900 border border-white/15 rounded-3xl max-w-sm w-full p-6 text-center shadow-2xl">
+      <div id="confirmIcon" class="text-4xl mb-3">⚠️</div>
+      <h3 id="confirmTitle" class="text-lg font-extrabold text-white mb-2">Xác nhận</h3>
+      <p id="confirmMessage" class="text-sm text-slate-300 mb-6">Bạn có chắc chắn muốn thực hiện thao tác này?</p>
+      <div class="flex gap-3 justify-center">
+        <button id="confirmCancelBtn" type="button" class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm">
+          Hủy bỏ
+        </button>
+        <button id="confirmOkBtn" type="button" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-sm">
+          Đồng ý
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== JAVASCRIPT + FIREBASE ==================== -->
+  <script type="module">
+    import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, collection, addDoc, deleteDoc, doc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // =========================================================================
+    // 1. CONSTANTS & STATE
+    // =========================================================================
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'rubik-toan-6-hk1';
+    const CUSTOM_FB_KEY = 'rubik_toan6_custom_firebase';
+    const TEACHER_PIN = '1763';
+    const CLASS_LIST = ['6.1', '6.4', '6.5', '6.6', '8.3'];
+    const EXAM_LABELS = { de1: 'Đề 1', de2: 'Đề 2', de3: 'Đề 3', de4: 'Đề 4', de5: 'Đề 5' };
+
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let isOnlineMode = false;
+    let unsubscribeResults = null;
+    let allResults = [];
+    let confirmCallback = null;
+
+    // =========================================================================
+    // 2. FIREBASE ONLINE CONNECTION & MANDATORY ONLINE GATE
+    // =========================================================================
+    function updateOnlineUI(online, descText) {
+      isOnlineMode = online;
+      const headerBadge = document.getElementById('dbStatusBadge');
+      const startPanel = document.getElementById('startStoragePanel');
+      const startBadge = document.getElementById('startStorageBadge');
+      const startDesc = document.getElementById('startStorageDesc');
+      const btnEnable = document.getElementById('btnEnableOnline');
+      const btnStart = document.getElementById('btnStartGame');
+      const offlineWarn = document.getElementById('offlineStartWarning');
+
+      if (online) {
+        headerBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/40';
+        headerBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span> Online`;
+
+        startPanel.className = 'rounded-2xl p-4 mb-5 bg-emerald-950/35 border border-emerald-400/40 transition-all';
+        startBadge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/40';
+        startBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span> Đang Online (Kết quả sẽ được lưu lên Bảng Xếp Hạng)`;
+        startDesc.innerHTML = descText || '✅ Kết nối Online thành công! Học sinh có thể nhập thông tin và bắt đầu làm bài ngay.';
+
+        btnEnable.textContent = '🔄 Kết nối lại Online';
+        btnEnable.className = 'px-3.5 py-2 rounded-xl bg-emerald-600/80 hover:bg-emerald-500 active:scale-95 text-white font-extrabold text-xs shadow-md transition-all';
+
+        btnStart.disabled = false;
+        offlineWarn.classList.add('hidden');
+      } else {
+        headerBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-bold bg-rose-500/20 text-rose-300 border border-rose-400/40';
+        headerBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-400"></span> Offline`;
+
+        startPanel.className = 'rounded-2xl p-4 mb-5 bg-rose-950/35 border border-rose-400/40 transition-all';
+        startBadge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-rose-500/20 text-rose-300 border border-rose-400/40';
+        startBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-400"></span> Đang Offline (Chưa thể chơi)`;
+        startDesc.innerHTML = descText || '⚠️ Chưa kết nối được máy chủ Online. Bấm nút <b>"🌐 Bật chế độ Online"</b> bên trên để kết nối hoặc nhập cấu hình Firebase.';
+
+        btnEnable.textContent = '🌐 Bật chế độ Online';
+        btnEnable.className = 'px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white font-extrabold text-xs shadow-md transition-all';
+
+        btnStart.disabled = true;
+        offlineWarn.classList.remove('hidden');
+      }
+    }
+
+    function getAvailableFirebaseConfig() {
+      // Priority 1: System Canvas Firebase Config
+      if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+        try {
+          return { config: JSON.parse(__firebase_config), source: 'system' };
+        } catch (e) {
+          console.error('Env firebase config parse error:', e);
+        }
+      }
+      // Priority 2: Custom Firebase Config saved in localStorage
+      try {
+        const saved = localStorage.getItem(CUSTOM_FB_KEY);
+        if (saved) {
+          return { config: JSON.parse(saved), source: 'custom' };
+        }
+      } catch (e) {
+        console.error('Custom firebase config parse error:', e);
+      }
+      return null;
+    }
+
+    async function connectOnline(openInlineIfMissing = false) {
+      const startBadge = document.getElementById('startStorageBadge');
+      startBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-sky-400 animate-ping"></span> Đang kết nối Online...`;
+
+      const cfgObj = getAvailableFirebaseConfig();
+      if (!cfgObj) {
+        updateOnlineUI(false, '⚠️ Chưa có cấu hình Firebase Online trên thiết bị này. Vui lòng dán cấu hình Firebase JSON bên dưới để bật chế độ Online.');
+        if (openInlineIfMissing) {
+          openInlineFirebasePanel();
+        }
+        renderLeaderboard();
+        renderTeacherDashboard();
+        return false;
+      }
+
+      try {
+        const app = getApps().length ? getApps()[0] : initializeApp(cfgObj.config);
+        db = getFirestore(app);
+        auth = getAuth(app);
+
+        // RULE 3: Authenticate BEFORE any Firestore query
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          const cred = await signInWithCustomToken(auth, __initial_auth_token);
+          currentUser = cred.user;
+        } else {
+          const cred = await signInAnonymously(auth);
+          currentUser = cred.user;
+        }
+
+        if (!currentUser) {
+          throw new Error('Không thể xác thực người dùng Firebase');
+        }
+
+        const msg = cfgObj.source === 'system'
+          ? '✅ Đã kết nối Online tự động (Hệ thống mặc định). Mọi kết quả làm bài sẽ đồng bộ trực tiếp lên Bảng Xếp Hạng!'
+          : '✅ Đã kết nối Online qua Firebase cá nhân. Mọi kết quả làm bài sẽ đồng bộ trực tiếp lên Bảng Xếp Hạng!';
+        updateOnlineUI(true, msg);
+        document.getElementById('inlineFirebasePanel').classList.add('hidden');
+
+        // Subscribe to realtime results (RULE 1 & RULE 2)
+        if (unsubscribeResults) unsubscribeResults();
+        const resultsCol = collection(db, 'artifacts', appId, 'public', 'data', 'rubik_toan6_hk1_results');
+        unsubscribeResults = onSnapshot(
+          resultsCol,
+          (snapshot) => {
+            allResults = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+            renderLeaderboard();
+            renderTeacherDashboard();
+          },
+          (error) => {
+            console.error('Firestore snapshot error:', error);
+            updateOnlineUI(false, '❌ Mất kết nối đồng bộ Firestore. Vui lòng bấm "Bật chế độ Online" để thử lại.');
+          }
+        );
+        return true;
+      } catch (err) {
+        console.error('Firebase connect error:', err);
+        updateOnlineUI(false, '❌ Kết nối Firebase thất bại. Vui lòng kiểm tra lại mạng hoặc cấu hình Firebase.');
+        if (openInlineIfMissing) {
+          openInlineFirebasePanel();
+        }
+        return false;
+      }
+    }
+
+    function openInlineFirebasePanel() {
+      const panel = document.getElementById('inlineFirebasePanel');
+      const input = document.getElementById('inlineFirebaseInput');
+      const msg = document.getElementById('inlineFbMsg');
+      input.value = localStorage.getItem(CUSTOM_FB_KEY) || '';
+      msg.classList.add('hidden');
+      panel.classList.remove('hidden');
+    }
+
+    async function saveResultToFirestore(record) {
+      const sumStatusEl = document.getElementById('sumSaveStatus');
+      if (!isOnlineMode || !db || !currentUser) {
+        sumStatusEl.className = 'text-xs font-semibold text-rose-400 mt-1';
+        sumStatusEl.textContent = '❌ Chưa kết nối Online nên không thể lưu kết quả lên Bảng Xếp Hạng.';
+        return false;
+      }
+      try {
+        const resultsCol = collection(db, 'artifacts', appId, 'public', 'data', 'rubik_toan6_hk1_results');
+        await addDoc(resultsCol, record);
+        sumStatusEl.className = 'text-xs font-semibold text-emerald-400 mt-1';
+        sumStatusEl.textContent = '☁️ Đã tự động lưu kết quả thành công lên Bảng Xếp Hạng Online!';
+        return true;
+      } catch (err) {
+        console.error('Save error:', err);
+        sumStatusEl.className = 'text-xs font-semibold text-rose-400 mt-1';
+        sumStatusEl.textContent = '❌ Có lỗi khi lưu kết quả lên máy chủ. Vui lòng kiểm tra kết nối mạng.';
+        return false;
+      }
+    }
+
+    async function deleteResultFromFirestore(docId) {
+      if (!isOnlineMode || !db || !currentUser) return;
+      try {
+        const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'rubik_toan6_hk1_results', docId);
+        await deleteDoc(docRef);
+      } catch (err) {
+        console.error('Delete error:', err);
+      }
+    }
+
+    // =========================================================================
+    // 3. WEB AUDIO API SOUND EFFECTS
+    // =========================================================================
+    let soundEnabled = true;
+    let audioCtx = null;
+
+    function getAudioCtx() {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (AudioContext) audioCtx = new AudioContext();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+      return audioCtx;
+    }
+
+    function playSound(type) {
+      if (!soundEnabled) return;
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+
+      const now = ctx.currentTime;
+      if (type === 'correct') {
+        [523.25, 659.25, 783.99].forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+          gain.gain.setValueAtTime(0.18, now + idx * 0.08);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.25);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + idx * 0.08);
+          osc.stop(now + idx * 0.08 + 0.26);
+        });
+      } else if (type === 'wrong') {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(220, now);
+        osc.frequency.exponentialRampToValueAtTime(150, now + 0.25);
+        gain.gain.setValueAtTime(0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.3);
+      } else if (type === 'win') {
+        [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.11);
+          gain.gain.setValueAtTime(0.2, now + idx * 0.11);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.11 + 0.45);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + idx * 0.11);
+          osc.stop(now + idx * 0.11 + 0.46);
+        });
+      }
+    }
+
+    // =========================================================================
+    // 4. SVG VISUAL GENERATORS + 6 RUBIK FACES + 5 EXAM CODES (60 QUESTIONS)
+    // =========================================================================
+    function svgNumberLine(ticks, highlightLabel) {
+      const width = 460;
+      const height = 90;
+      const startX = 50;
+      const step = (width - 100) / (ticks.length - 1);
+      const y = 44;
+
+      const items = ticks.map((label, idx) => {
+        const x = startX + idx * step;
+        const isHL = label === highlightLabel;
+        return `
+          <line x1="${x}" y1="${y - 8}" x2="${x}" y2="${y + 8}" stroke="${isHL ? '#facc15' : '#94a3b8'}" stroke-width="${isHL ? 3 : 2}" />
+          ${isHL
+            ? `<circle cx="${x}" cy="${y}" r="6" fill="#facc15" stroke="#0f172a" stroke-width="2" />
+               <text x="${x}" y="${y - 16}" text-anchor="middle" fill="#facc15" font-size="16" font-weight="900">${label}</text>`
+            : `<text x="${x}" y="${y + 28}" text-anchor="middle" fill="#e2e8f0" font-size="14" font-weight="700">${label}</text>`
+          }
+        `;
+      }).join('');
+
+      return `
+        <svg viewBox="0 0 ${width} ${height}" class="w-full max-w-md h-auto">
+          <defs>
+            <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#cbd5e1" />
+            </marker>
+          </defs>
+          <line x1="20" y1="${y}" x2="${width - 16}" y2="${y}" stroke="#cbd5e1" stroke-width="2.5" marker-end="url(#arrow)" />
+          ${items}
+        </svg>
+      `;
+    }
+
+    function drawShapeSvg(type) {
+      const fill = 'rgba(99, 102, 241, 0.25)';
+      const stroke = '#a5b4fc';
+      switch (type) {
+        case 'triangle_eq':
+          return `<polygon points="50,14 86,78 14,78" fill="${fill}" stroke="${stroke}" stroke-width="3" stroke-linejoin="round" />`;
+        case 'triangle_iso':
+          return `<polygon points="50,12 76,78 24,78" fill="${fill}" stroke="${stroke}" stroke-width="3" stroke-linejoin="round" />`;
+        case 'square':
+          return `<rect x="20" y="18" width="60" height="60" fill="${fill}" stroke="${stroke}" stroke-width="3" stroke-linejoin="round" />`;
+        case 'rect':
+          return `<rect x="12" y="24" width="76" height="48" fill="${fill}" stroke="${stroke}" stroke-width="3" stroke-linejoin="round" />`;
+        case 'pentagon':
+          return `<polygon points="50,12 86,38 72,78 28,78 14,38" fill="${fill}" stroke="${stroke}" stroke-width="3" stroke-linejoin="round" />`;
+        case 'hexagon':
+          return `<polygon points="50,12 83,30 83,66 50,84 17,66 17,30" fill="${fill}" stroke="${stroke}" stroke-width="3" stroke-linejoin="round" />`;
+        case 'circle':
+          return `<circle cx="50" cy="48" r="32" fill="${fill}" stroke="${stroke}" stroke-width="3" />`;
+        case 'trapezoid':
+          return `<polygon points="30,22 70,22 86,74 14,74" fill="${fill}" stroke="${stroke}" stroke-width="3" stroke-linejoin="round" />`;
+        case 'parallelogram':
+          return `<polygon points="28,22 88,22 72,74 12,74" fill="${fill}" stroke="${stroke}" stroke-width="3" stroke-linejoin="round" />`;
+        case 'rhombus':
+          return `<polygon points="50,12 84,48 50,84 16,48" fill="${fill}" stroke="${stroke}" stroke-width="3" stroke-linejoin="round" />`;
+        default:
+          return '';
+      }
+    }
+
+    function svgFourShapes(types) {
+      const labels = ['Hình A', 'Hình B', 'Hình C', 'Hình D'];
+      return `
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 w-full">
+          ${types.map((t, i) => `
+            <div class="flex flex-col items-center bg-slate-900/90 border border-white/10 rounded-xl p-2">
+              <svg viewBox="0 0 100 94" class="w-20 h-20">${drawShapeSvg(t)}</svg>
+              <span class="text-xs font-extrabold text-amber-300 mt-1">${labels[i]}</span>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function svgLettersRow(letters) {
+      return `
+        <div class="flex items-center justify-center gap-4 sm:gap-7 py-2">
+          ${letters.map((ch) => `
+            <span class="w-11 h-12 sm:w-14 sm:h-14 rounded-xl bg-slate-900 border border-indigo-400/40 flex items-center justify-center text-2xl sm:text-3xl font-black text-amber-300 tracking-wider" style="font-family: Arial, Helvetica, sans-serif;">
+              ${ch}
+            </span>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    const FACES = [
+      {
+        id: 'red',
+        faceClass: 'face-front',
+        colorClass: 'c-red',
+        name: 'Tập hợp & Số nguyên tố',
+        shortName: 'Câu 1–2',
+        emoji: '🟥',
+        icon: '∈',
+        rotX: -12,
+        rotY: 12,
+        badgeStyle: 'bg-red-500/20 border-red-400/40 text-red-200',
+        barColor: 'bg-red-500',
+        qIndices: [0, 1]
+      },
+      {
+        id: 'blue',
+        faceClass: 'face-right',
+        colorClass: 'c-blue',
+        name: 'Chia hết, Ước & Bội',
+        shortName: 'Câu 3–4',
+        emoji: '🟦',
+        icon: '⋮',
+        rotX: -12,
+        rotY: -78,
+        badgeStyle: 'bg-blue-500/20 border-blue-400/40 text-blue-200',
+        barColor: 'bg-blue-500',
+        qIndices: [2, 3]
+      },
+      {
+        id: 'green',
+        faceClass: 'face-back',
+        colorClass: 'c-green',
+        name: 'Thứ tự & Trục số nguyên',
+        shortName: 'Câu 5–6',
+        emoji: '🟩',
+        icon: '⇄',
+        rotX: -12,
+        rotY: -168,
+        badgeStyle: 'bg-green-500/20 border-green-400/40 text-green-200',
+        barColor: 'bg-green-500',
+        qIndices: [4, 5]
+      },
+      {
+        id: 'yellow',
+        faceClass: 'face-left',
+        colorClass: 'c-yellow',
+        name: 'So sánh & Số đối',
+        shortName: 'Câu 7–8',
+        emoji: '🟨',
+        icon: '±',
+        rotX: -12,
+        rotY: 102,
+        badgeStyle: 'bg-yellow-500/20 border-yellow-400/40 text-yellow-200',
+        barColor: 'bg-yellow-400',
+        qIndices: [6, 7]
+      },
+      {
+        id: 'orange',
+        faceClass: 'face-top',
+        colorClass: 'c-orange',
+        name: 'Hình học & Diện tích',
+        shortName: 'Câu 9–10',
+        emoji: '🟧',
+        icon: 'S',
+        rotX: -82,
+        rotY: 12,
+        badgeStyle: 'bg-orange-500/20 border-orange-400/40 text-orange-200',
+        barColor: 'bg-orange-500',
+        qIndices: [8, 9]
+      },
+      {
+        id: 'white',
+        faceClass: 'face-bottom',
+        colorClass: 'c-white',
+        name: 'Trục & Tâm đối xứng',
+        shortName: 'Câu 11–12',
+        emoji: '⬜',
+        icon: '🦋',
+        rotX: 82,
+        rotY: 12,
+        badgeStyle: 'bg-slate-200/20 border-slate-300/40 text-slate-100',
+        barColor: 'bg-slate-200',
+        qIndices: [10, 11]
+      }
+    ];
+
+    const EXAM_BANK = {
+      // ==================== ĐỀ 1 (12 CÂU) ====================
+      de1: [
+        {
+          q: 'Câu 1. Cho tập hợp A = {5; 8; 11; 14}. Cách viết nào sau đây là đúng?',
+          options: ['5 ∉ A', '11 ∈ A', '9 ∈ A', '14 ∉ A'],
+          answer: 1,
+          explain: 'Số 11 là phần tử nằm trong tập hợp A nên viết 11 ∈ A.'
+        },
+        {
+          q: 'Câu 2. Trong các số sau, số nào là số nguyên tố?',
+          options: ['15', '27', '19', '34'],
+          answer: 2,
+          explain: '19 chỉ có đúng hai ước là 1 và 19 nên 19 là số nguyên tố.'
+        },
+        {
+          q: 'Câu 3. Nếu 24 chia hết cho 6 thì khẳng định nào sau đây đúng?',
+          options: ['24 là ước của 6', '6 là bội của 24', '24 là bội của 6', '6 không là ước của 24'],
+          answer: 2,
+          explain: 'Nếu a chia hết cho b thì a là bội của b và b là ước của a.'
+        },
+        {
+          q: 'Câu 4. Trong các số sau, số nào chia hết cho 9?',
+          options: ['245', '378', '512', '641'],
+          answer: 1,
+          explain: 'Tổng các chữ số của 378 là 3 + 7 + 8 = 18 chia hết cho 9.'
+        },
+        {
+          q: 'Câu 5. Chọn kết quả sắp xếp đúng theo thứ tự tăng dần:',
+          options: ['15; 4; 0; −5; −11', '−5; −11; 0; 4; 15', '−11; −5; 0; 4; 15', '0; −5; 4; −11; 15'],
+          answer: 2,
+          explain: 'Thứ tự tăng dần từ bé đến lớn là −11 < −5 < 0 < 4 < 15.'
+        },
+        {
+          q: 'Câu 6. Điểm Q biểu diễn số nguyên nào dưới đây?',
+          visual: svgNumberLine(['-3', 'Q', '-1', '0', '1', '2'], 'Q'),
+          options: ['2', '−2', '−3', '1'],
+          answer: 1,
+          explain: 'Điểm Q nằm bên trái điểm 0 và cách điểm 0 hai đơn vị nên biểu diễn số −2.'
+        },
+        {
+          q: 'Câu 7. Trong các khẳng định sau, khẳng định nào đúng?',
+          options: ['−8 > −3', '0 < −4', '−10 < −2', '5 < −5'],
+          answer: 2,
+          explain: 'Trên trục số, điểm −10 nằm bên trái điểm −2 nên −10 < −2.'
+        },
+        {
+          q: 'Câu 8. Số đối của số nguyên 12 là số nào?',
+          options: ['12', '0', '21', '−12'],
+          answer: 3,
+          explain: 'Số đối của số nguyên dương 12 là −12.'
+        },
+        {
+          q: 'Câu 9. Trong các hình sau, hình nào là hình tam giác đều? (Biết rằng các cạnh trong mỗi hình bằng nhau)',
+          visual: svgFourShapes(['triangle_eq', 'square', 'pentagon', 'hexagon']),
+          options: ['Hình A', 'Hình B', 'Hình C', 'Hình D'],
+          answer: 0,
+          explain: 'Hình A có 3 cạnh bằng nhau là hình tam giác đều.'
+        },
+        {
+          q: 'Câu 10. Diện tích hình chữ nhật MNPQ có MN = 6 cm, MQ = 7 cm là:',
+          options: ['13 cm<sup>2</sup>', '26 cm<sup>2</sup>', '42 cm<sup>2</sup>', '21 cm<sup>2</sup>'],
+          answer: 2,
+          explain: 'Diện tích hình chữ nhật bằng chiều dài nhân chiều rộng: 6 × 7 = 42 cm<sup>2</sup>.'
+        },
+        {
+          q: 'Câu 11. Hình chữ nhật (không phải hình vuông) có mấy trục đối xứng?',
+          options: ['1', '2', '4', '0'],
+          answer: 1,
+          explain: 'Hình chữ nhật có 2 trục đối xứng là hai đường thẳng đi qua trung điểm hai cạnh đối diện.'
+        },
+        {
+          q: 'Câu 12. Trong các hình sau, những hình có tâm đối xứng là:',
+          visual: svgFourShapes(['triangle_eq', 'circle', 'parallelogram', 'trapezoid']),
+          options: ['Hình A, B', 'Hình B, C', 'Hình A, C', 'Hình C, D'],
+          answer: 1,
+          explain: 'Hình tròn (B) và hình bình hành (C) đều có tâm đối xứng; tam giác đều và hình thang cân không có tâm đối xứng.'
+        }
+      ],
+
+      // ==================== ĐỀ 2 (12 CÂU) ====================
+      de2: [
+        {
+          q: 'Câu 1. Cho tập hợp K = {3; 6; 9; 12}. Cách viết nào sau đây là đúng?',
+          options: ['3 ∉ K', '7 ∈ K', '9 ∈ K', '12 ∉ K'],
+          answer: 2,
+          explain: 'Số 9 thuộc tập hợp K nên viết 9 ∈ K.'
+        },
+        {
+          q: 'Câu 2. Trong các số sau, số nào là số nguyên tố?',
+          options: ['21', '23', '25', '28'],
+          answer: 1,
+          explain: '23 chỉ chia hết cho 1 và chính nó nên là số nguyên tố.'
+        },
+        {
+          q: 'Câu 3. Nếu 35 chia hết cho 7 thì khẳng định nào sau đây đúng?',
+          options: ['35 là ước của 7', '7 là bội của 35', '7 không là ước của 35', '35 là bội của 7'],
+          answer: 3,
+          explain: 'Vì 35 chia hết cho 7 nên 35 là bội của 7.'
+        },
+        {
+          q: 'Câu 4. Trong các số sau, số nào chia hết cho 3?',
+          options: ['214', '520', '426', '715'],
+          answer: 2,
+          explain: 'Tổng các chữ số của 426 là 4 + 2 + 6 = 12 chia hết cho 3.'
+        },
+        {
+          q: 'Câu 5. Chọn kết quả sắp xếp đúng theo thứ tự giảm dần:',
+          options: ['−14; −8; 0; 3; 9', '9; 3; 0; −8; −14', '9; 3; 0; −14; −8', '0; −8; 3; −14; 9'],
+          answer: 1,
+          explain: 'Thứ tự giảm dần từ lớn đến bé là 9 > 3 > 0 > −8 > −14.'
+        },
+        {
+          q: 'Câu 6. Điểm M biểu diễn số nguyên nào dưới đây?',
+          visual: svgNumberLine(['M', '-2', '-1', '0', '1', '2'], 'M'),
+          options: ['−3', '3', '−4', '−1'],
+          answer: 0,
+          explain: 'Điểm M nằm bên trái điểm 0 và cách điểm 0 ba đơn vị nên biểu diễn số −3.'
+        },
+        {
+          q: 'Câu 7. Trong các khẳng định sau, khẳng định nào đúng?',
+          options: ['−3 > 1', '−12 > −5', '−7 < −4', '0 < −1'],
+          answer: 2,
+          explain: 'Vì 7 > 4 nên −7 < −4.'
+        },
+        {
+          q: 'Câu 8. Số đối của số nguyên −15 là số nào?',
+          options: ['−15', '15', '0', '51'],
+          answer: 1,
+          explain: 'Số đối của số nguyên âm −15 là 15.'
+        },
+        {
+          q: 'Câu 9. Trong các hình sau, hình nào là hình vuông? (Biết rằng các cạnh trong mỗi hình bằng nhau)',
+          visual: svgFourShapes(['triangle_eq', 'square', 'pentagon', 'hexagon']),
+          options: ['Hình A', 'Hình B', 'Hình C', 'Hình D'],
+          answer: 1,
+          explain: 'Hình B có 4 cạnh bằng nhau và 4 góc vuông là hình vuông.'
+        },
+        {
+          q: 'Câu 10. Diện tích hình chữ nhật EFGH có EF = 8 cm, EH = 3 cm là:',
+          options: ['11 cm<sup>2</sup>', '22 cm<sup>2</sup>', '12 cm<sup>2</sup>', '24 cm<sup>2</sup>'],
+          answer: 3,
+          explain: 'Diện tích là 8 × 3 = 24 cm<sup>2</sup>.'
+        },
+        {
+          q: 'Câu 11. Tam giác đều có mấy trục đối xứng?',
+          options: ['1', '2', '3', '4'],
+          answer: 2,
+          explain: 'Tam giác đều có 3 trục đối xứng đi qua mỗi đỉnh và trung điểm cạnh đối diện.'
+        },
+        {
+          q: 'Câu 12. Trong các hình sau, những hình có tâm đối xứng là:',
+          visual: svgFourShapes(['triangle_eq', 'parallelogram', 'hexagon', 'trapezoid']),
+          options: ['Hình A, B', 'Hình B, C', 'Hình C, D', 'Hình A, D'],
+          answer: 1,
+          explain: 'Hình bình hành (B) và hình lục giác đều (C) là những hình có tâm đối xứng.'
+        }
+      ],
+
+      // ==================== ĐỀ 3 (12 CÂU) ====================
+      de3: [
+        {
+          q: 'Câu 1. Cho tập hợp E = {10; 15; 20; 25}. Cách viết nào sau đây là đúng?',
+          options: ['10 ∉ E', '12 ∈ E', '25 ∉ E', '20 ∈ E'],
+          answer: 3,
+          explain: 'Số 20 là phần tử thuộc tập hợp E nên viết 20 ∈ E.'
+        },
+        {
+          q: 'Câu 2. Trong các số sau, số nào là số nguyên tố?',
+          options: ['31', '35', '39', '42'],
+          answer: 0,
+          explain: '31 chỉ chia hết cho 1 và 31 nên là số nguyên tố.'
+        },
+        {
+          q: 'Câu 3. Nếu 45 chia hết cho 5 thì khẳng định nào sau đây đúng?',
+          options: ['45 là ước của 5', '5 là bội của 45', '45 là bội của 5', '5 không là ước của 45'],
+          answer: 2,
+          explain: 'Vì 45 chia hết cho 5 nên 45 là bội của 5.'
+        },
+        {
+          q: 'Câu 4. Trong các số sau, số nào chia hết cho 2?',
+          options: ['317', '428', '539', '645'],
+          answer: 1,
+          explain: '428 có chữ số tận cùng là 8 (chữ số chẵn) nên chia hết cho 2.'
+        },
+        {
+          q: 'Câu 5. Chọn kết quả sắp xếp đúng theo thứ tự giảm dần:',
+          options: ['−20; −12; 0; 6; 11', '11; 6; 0; −20; −12', '11; 6; 0; −12; −20', '0; −12; 6; −20; 11'],
+          answer: 2,
+          explain: 'Thứ tự giảm dần là 11 > 6 > 0 > −12 > −20.'
+        },
+        {
+          q: 'Câu 6. Điểm N biểu diễn số nguyên nào dưới đây?',
+          visual: svgNumberLine(['-3', '-2', '-1', '0', 'N', '2'], 'N'),
+          options: ['−1', '1', '2', '−2'],
+          answer: 1,
+          explain: 'Điểm N nằm bên phải điểm 0 một đơn vị nên biểu diễn số 1.'
+        },
+        {
+          q: 'Câu 7. Trong các khẳng định sau, khẳng định nào đúng?',
+          options: ['3 < −1', '−4 < −9', '−8 < −5', '−6 > 0'],
+          answer: 2,
+          explain: 'Vì 8 > 5 nên −8 < −5.'
+        },
+        {
+          q: 'Câu 8. Số đối của số nguyên −24 là số nào?',
+          options: ['24', '−24', '0', '42'],
+          answer: 0,
+          explain: 'Số đối của −24 là 24.'
+        },
+        {
+          q: 'Câu 9. Trong các hình sau, hình nào là hình ngũ giác đều? (Biết rằng các cạnh trong mỗi hình bằng nhau)',
+          visual: svgFourShapes(['triangle_eq', 'square', 'pentagon', 'hexagon']),
+          options: ['Hình A', 'Hình B', 'Hình C', 'Hình D'],
+          answer: 2,
+          explain: 'Hình C có 5 cạnh bằng nhau là hình ngũ giác đều.'
+        },
+        {
+          q: 'Câu 10. Diện tích hình chữ nhật PQRS có PQ = 5 cm, PS = 6 cm là:',
+          options: ['11 cm<sup>2</sup>', '22 cm<sup>2</sup>', '30 cm<sup>2</sup>', '15 cm<sup>2</sup>'],
+          answer: 2,
+          explain: 'Diện tích là 5 × 6 = 30 cm<sup>2</sup>.'
+        },
+        {
+          q: 'Câu 11. Hình lục giác đều có mấy trục đối xứng?',
+          options: ['2', '3', '4', '6'],
+          answer: 3,
+          explain: 'Hình lục giác đều có 6 trục đối xứng (3 đường chéo chính và 3 đường thẳng đi qua trung điểm hai cạnh đối diện).'
+        },
+        {
+          q: 'Câu 12. Trong các hình sau, những hình có tâm đối xứng là:',
+          visual: svgFourShapes(['square', 'triangle_iso', 'pentagon', 'circle']),
+          options: ['Hình A, B', 'Hình B, C', 'Hình C, D', 'Hình A, D'],
+          answer: 3,
+          explain: 'Hình vuông (A) và hình tròn (D) đều có tâm đối xứng.'
+        }
+      ],
+
+      // ==================== ĐỀ 4 (12 CÂU) ====================
+      de4: [
+        {
+          q: 'Câu 1. Cho tập hợp H = {2; 4; 7; 10}. Cách viết nào sau đây là đúng?',
+          options: ['7 ∈ H', '4 ∉ H', '6 ∈ H', '10 ∉ H'],
+          answer: 0,
+          explain: 'Số 7 thuộc tập hợp H nên viết 7 ∈ H.'
+        },
+        {
+          q: 'Câu 2. Trong các số sau, số nào là số nguyên tố?',
+          options: ['14', '26', '33', '29'],
+          answer: 3,
+          explain: '29 chỉ chia hết cho 1 và 29 nên là số nguyên tố.'
+        },
+        {
+          q: 'Câu 3. Nếu 40 chia hết cho 8 thì khẳng định nào sau đây đúng?',
+          options: ['40 là ước của 8', '8 là ước của 40', '8 là bội của 40', '40 không là bội của 8'],
+          answer: 1,
+          explain: 'Vì 40 chia hết cho 8 nên 8 là ước của 40.'
+        },
+        {
+          q: 'Câu 4. Trong các số sau, số nào chia hết cho 5?',
+          options: ['123', '458', '635', '792'],
+          answer: 2,
+          explain: '635 có chữ số tận cùng là 5 nên chia hết cho 5.'
+        },
+        {
+          q: 'Câu 5. Chọn kết quả sắp xếp đúng theo thứ tự tăng dần:',
+          options: ['12; 5; 0; −4; −9', '−4; −9; 0; 5; 12', '0; −4; 5; 9; 12', '−9; −4; 0; 5; 12'],
+          answer: 3,
+          explain: 'Thứ tự tăng dần là −9 < −4 < 0 < 5 < 12.'
+        },
+        {
+          q: 'Câu 6. Điểm K biểu diễn số nguyên nào dưới đây?',
+          visual: svgNumberLine(['-2', '-1', '0', '1', 'K', '3'], 'K'),
+          options: ['−2', '2', '1', '3'],
+          answer: 1,
+          explain: 'Điểm K nằm bên phải điểm 0 hai đơn vị nên biểu diễn số 2.'
+        },
+        {
+          q: 'Câu 7. Trong các khẳng định sau, khẳng định nào đúng?',
+          options: ['−15 > −10', '4 < −6', '−2 > 0', '−11 < −3'],
+          answer: 3,
+          explain: 'Vì 11 > 3 nên −11 < −3.'
+        },
+        {
+          q: 'Câu 8. Số đối của số nguyên 20 là số nào?',
+          options: ['−20', '20', '0', '2'],
+          answer: 0,
+          explain: 'Số đối của 20 là −20.'
+        },
+        {
+          q: 'Câu 9. Trong các hình sau, hình nào là hình lục giác đều? (Biết rằng các cạnh trong mỗi hình bằng nhau)',
+          visual: svgFourShapes(['triangle_eq', 'square', 'pentagon', 'hexagon']),
+          options: ['Hình A', 'Hình B', 'Hình C', 'Hình D'],
+          answer: 3,
+          explain: 'Hình D có 6 cạnh bằng nhau là hình lục giác đều.'
+        },
+        {
+          q: 'Câu 10. Diện tích hình chữ nhật ABCD có AB = 9 cm, AD = 4 cm là:',
+          options: ['13 cm<sup>2</sup>', '26 cm<sup>2</sup>', '36 cm<sup>2</sup>', '18 cm<sup>2</sup>'],
+          answer: 2,
+          explain: 'Diện tích là 9 × 4 = 36 cm<sup>2</sup>.'
+        },
+        {
+          q: 'Câu 11. Hình thoi (không phải hình vuông) có mấy trục đối xứng?',
+          options: ['1', '2', '4', '0'],
+          answer: 1,
+          explain: 'Hình thoi có 2 trục đối xứng là hai đường chéo của nó.'
+        },
+        {
+          q: 'Câu 12. Trong các hình sau, những hình có tâm đối xứng là:',
+          visual: svgFourShapes(['rhombus', 'trapezoid', 'rect', 'triangle_eq']),
+          options: ['Hình A, B', 'Hình B, D', 'Hình A, C', 'Hình C, D'],
+          answer: 2,
+          explain: 'Hình thoi (A) và hình chữ nhật (C) đều có tâm đối xứng.'
+        }
+      ],
+
+      // ==================== ĐỀ 5 (12 CÂU) ====================
+      de5: [
+        {
+          q: 'Câu 1. Cho tập hợp B = {x ∈ ℕ | 5 < x ≤ 9}. Viết tập hợp B bằng cách liệt kê các phần tử là:',
+          options: ['B = {5; 6; 7; 8; 9}', 'B = {6; 7; 8}', 'B = {6; 7; 8; 9}', 'B = {5; 6; 7; 8}'],
+          answer: 2,
+          explain: 'Các số tự nhiên lớn hơn 5 và nhỏ hơn hoặc bằng 9 là 6, 7, 8, 9.'
+        },
+        {
+          q: 'Câu 2. Trong các số sau, số nào là hợp số?',
+          options: ['7', '25', '17', '23'],
+          answer: 1,
+          explain: '25 chia hết cho 5 nên có nhiều hơn 2 ước, là hợp số.'
+        },
+        {
+          q: 'Câu 3. Trong các số sau, số nào là ước của 20?',
+          options: ['3', '6', '7', '5'],
+          answer: 3,
+          explain: 'Vì 20 chia hết cho 5 nên 5 là ước của 20.'
+        },
+        {
+          q: 'Câu 4. Trong các số sau, số nào chia hết cho cả 2 và 5?',
+          options: ['135', '214', '350', '505'],
+          answer: 2,
+          explain: 'Số chia hết cho cả 2 và 5 có chữ số tận cùng là 0, nên là 350.'
+        },
+        {
+          q: 'Câu 5. Trong các số nguyên −15; 7; 0; −21, số nguyên nhỏ nhất là:',
+          options: ['−21', '−15', '0', '7'],
+          answer: 0,
+          explain: '−21 < −15 < 0 < 7 nên −21 là số nhỏ nhất.'
+        },
+        {
+          q: 'Câu 6. Trên trục số nằm ngang, điểm cách điểm 0 bốn đơn vị về phía bên trái biểu diễn số nguyên nào?',
+          options: ['4', '−3', '−4', '3'],
+          answer: 2,
+          explain: 'Nằm về phía bên trái điểm 0 là số nguyên âm, cách 4 đơn vị là −4.'
+        },
+        {
+          q: 'Câu 7. Trong các khẳng định sau, khẳng định nào sai?',
+          options: ['−6 < 0', '−9 > −1', '2 > −5', '−3 > −8'],
+          answer: 1,
+          explain: 'Vì 9 > 1 nên −9 < −1, do đó khẳng định −9 > −1 là sai.'
+        },
+        {
+          q: 'Câu 8. Cặp số nguyên nào sau đây là hai số đối nhau?',
+          options: ['6 và 6', '0 và −1', '−2 và −2', '−7 và 7'],
+          answer: 3,
+          explain: 'Hai số đối nhau có tổng bằng 0: (−7) + 7 = 0.'
+        },
+        {
+          q: 'Câu 9. Hình nào sau đây có bốn góc bằng nhau và các cạnh đối bằng nhau?',
+          options: ['Hình bình hành', 'Hình thoi', 'Hình chữ nhật', 'Hình thang cân'],
+          answer: 2,
+          explain: 'Hình chữ nhật có 4 góc vuông bằng nhau và các cạnh đối song song, bằng nhau.'
+        },
+        {
+          q: 'Câu 10. Diện tích của hình bình hành có độ dài một cạnh bằng 8 cm và chiều cao tương ứng bằng 5 cm là:',
+          options: ['13 cm<sup>2</sup>', '20 cm<sup>2</sup>', '26 cm<sup>2</sup>', '40 cm<sup>2</sup>'],
+          answer: 3,
+          explain: 'Diện tích hình bình hành = cạnh × chiều cao = 8 × 5 = 40 cm<sup>2</sup>.'
+        },
+        {
+          q: 'Câu 11. Trong các hình sau, hình nào không có trục đối xứng?',
+          options: ['Hình chữ nhật', 'Hình bình hành', 'Hình vuông', 'Hình thoi'],
+          answer: 1,
+          explain: 'Hình bình hành nói chung không có trục đối xứng (chỉ có tâm đối xứng).'
+        },
+        {
+          q: 'Câu 12. Trong các chữ cái dưới đây, chữ cái nào có tâm đối xứng?',
+          visual: svgLettersRow(['M', 'H', 'K', 'X', 'N']),
+          options: ['Chữ H, X', 'Chữ M, N, X', 'Chữ H, N, X', 'Chữ H, M, N, X'],
+          answer: 2,
+          explain: 'Khi quay 180° quanh tâm, các chữ cái H, N, X vẫn trùng khít với chính nó nên có tâm đối xứng.'
+        }
+      ]
+    };
+
+    // =========================================================================
+    // 5. GAME STATE & 3D RUBIK ENGINE
+    // =========================================================================
+    let gameState = {
+      active: false,
+      studentName: '',
+      studentClass: '',
+      examCode: 'de1',
+      score: 0,
+      streak: 0,
+      maxStreak: 0,
+      elapsedSeconds: 0,
+      timerInterval: null,
+      tiles: {},
+      activeQuestionRef: null,
+      rotX: -12,
+      rotY: 12
+    };
+
+    function formatTime(sec) {
+      const m = Math.floor(sec / 60).toString().padStart(2, '0');
+      const s = (sec % 60).toString().padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function startNewGame(name, cls, examCode) {
+      if (!isOnlineMode) return;
+      if (gameState.timerInterval) clearInterval(gameState.timerInterval);
+
+      const questions = EXAM_BANK[examCode] || EXAM_BANK.de1;
+      const tiles = {};
+      const otherColors = (excludeClass) => FACES.map(f => f.colorClass).filter(c => c !== excludeClass);
+
+      FACES.forEach((face) => {
+        tiles[face.id] = [];
+        const distractors = otherColors(face.colorClass);
+        // Place the 2 questions on tile positions 1 (top-center) and 7 (bottom-center)
+        const qPosMap = { 1: face.qIndices[0], 7: face.qIndices[1] };
+
+        for (let i = 0; i < 9; i++) {
+          if (i === 4) {
+            tiles[face.id].push({ type: 'center', colorClass: face.colorClass });
+          } else if (qPosMap[i] !== undefined) {
+            const qIndex = qPosMap[i];
+            tiles[face.id].push({
+              type: 'question',
+              qNumber: qIndex + 1,
+              question: questions[qIndex],
+              status: 'unsolved', // unsolved | correct | wrong
+              colorClass: distractors[(qIndex + i) % distractors.length],
+              targetColorClass: face.colorClass
+            });
+          } else {
+            tiles[face.id].push({ type: 'decor', colorClass: face.colorClass });
+          }
+        }
+      });
+
+      gameState = {
+        active: true,
+        studentName: name,
+        studentClass: cls,
+        examCode,
+        score: 0,
+        streak: 0,
+        maxStreak: 0,
+        elapsedSeconds: 0,
+        timerInterval: null,
+        tiles,
+        activeQuestionRef: null,
+        rotX: FACES[0].rotX,
+        rotY: FACES[0].rotY
+      };
+
+      document.getElementById('hudStudentName').textContent = name;
+      document.getElementById('hudStudentClass').textContent = `Lớp ${cls}`;
+      document.getElementById('hudExamLabel').textContent = EXAM_LABELS[examCode] || 'Đề 1';
+      document.getElementById('startScreen').classList.add('hidden');
+      document.getElementById('gameScreen').classList.remove('hidden');
+
+      renderCube();
+      renderQuickFaceButtons();
+      updateHUD();
+      rotateCubeToFace(FACES[0]);
+
+      gameState.timerInterval = setInterval(() => {
+        gameState.elapsedSeconds++;
+        document.getElementById('hudTimer').textContent = formatTime(gameState.elapsedSeconds);
+      }, 1000);
+    }
+
+    function renderCube() {
+      const cubeEl = document.getElementById('rubikCube');
+      cubeEl.classList.remove('celebrating');
+      cubeEl.innerHTML = '';
+
+      FACES.forEach((face) => {
+        const faceDiv = document.createElement('div');
+        faceDiv.className = `cube-face ${face.faceClass}`;
+
+        gameState.tiles[face.id].forEach((tile, idx) => {
+          const tileEl = document.createElement('div');
+          tileEl.id = `tile-${face.id}-${idx}`;
+
+          if (tile.type === 'center') {
+            tileEl.className = `rubik-tile ${tile.colorClass}`;
+            tileEl.innerHTML = `<span class="text-xl sm:text-2xl leading-none">${face.icon}</span><span class="text-[9px] sm:text-[10px] mt-0.5 opacity-90">${face.shortName}</span>`;
+          } else if (tile.type === 'question') {
+            if (tile.status === 'unsolved') {
+              tileEl.className = `rubik-tile interactive ${tile.colorClass}`;
+              tileEl.innerHTML = `<span class="tile-badge-q px-1.5 py-0.5 rounded-md bg-slate-950/65 text-white text-[11px] sm:text-xs font-black shadow">Câu ${tile.qNumber}</span>`;
+              tileEl.addEventListener('click', (e) => {
+                e.stopPropagation();
+                if (!wasDragging) openQuestionModal(face.id, idx);
+              });
+            } else if (tile.status === 'correct') {
+              tileEl.className = `rubik-tile ${tile.targetColorClass}`;
+              tileEl.innerHTML = `<span class="text-xl sm:text-2xl font-black drop-shadow">✓</span>`;
+            } else {
+              tileEl.className = `rubik-tile tile-wrong`;
+              tileEl.innerHTML = `<span class="text-lg sm:text-xl font-black">✕</span><span class="text-[9px] opacity-80">Câu ${tile.qNumber}</span>`;
+            }
+          } else {
+            tileEl.className = `rubik-tile ${tile.colorClass} opacity-90`;
+          }
+          faceDiv.appendChild(tileEl);
+        });
+
+        cubeEl.appendChild(faceDiv);
+      });
+    }
+
+    function renderQuickFaceButtons() {
+      const container = document.getElementById('quickFaceButtons');
+      container.innerHTML = '';
+      FACES.forEach((face) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'px-2 py-2 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-white/10 text-[11px] font-bold text-slate-200 flex flex-col items-center gap-0.5 transition-all';
+        btn.innerHTML = `<span class="text-sm">${face.emoji}</span><span>${face.shortName}</span>`;
+        btn.addEventListener('click', () => rotateCubeToFace(face));
+        container.appendChild(btn);
+      });
+    }
+
+    function rotateCubeToFace(face) {
+      gameState.rotX = face.rotX;
+      gameState.rotY = face.rotY;
+      const cubeEl = document.getElementById('rubikCube');
+      cubeEl.classList.remove('dragging');
+      cubeEl.style.transform = `rotateX(${gameState.rotX}deg) rotateY(${gameState.rotY}deg)`;
+
+      const badge = document.getElementById('activeFaceBadge');
+      badge.className = `inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-extrabold border ${face.badgeStyle}`;
+      badge.textContent = `${face.emoji} ${face.shortName}: ${face.name}`;
+    }
+
+    function updateHUD() {
+      let answered = 0;
+      let correct = 0;
+      const total = 12;
+
+      FACES.forEach((face) => {
+        gameState.tiles[face.id].forEach((t) => {
+          if (t.type === 'question' && t.status !== 'unsolved') {
+            answered++;
+            if (t.status === 'correct') correct++;
+          }
+        });
+      });
+
+      document.getElementById('hudScore').textContent = gameState.score;
+      document.getElementById('hudStreak').textContent = gameState.streak;
+      document.getElementById('hudProgress').textContent = `${answered}/${total}`;
+
+      // Update Face Progress List
+      const listEl = document.getElementById('faceProgressList');
+      listEl.innerHTML = '';
+      FACES.forEach((face) => {
+        const qTiles = gameState.tiles[face.id].filter(t => t.type === 'question');
+        const faceDone = qTiles.filter(t => t.status !== 'unsolved').length;
+        const faceCorrect = qTiles.filter(t => t.status === 'correct').length;
+        const pct = Math.round((faceDone / qTiles.length) * 100);
+
+        const row = document.createElement('div');
+        row.className = 'p-2.5 rounded-xl bg-slate-900/60 hover:bg-slate-800/80 border border-white/5 cursor-pointer transition-all';
+        row.innerHTML = `
+          <div class="flex items-center justify-between text-xs font-bold mb-1.5">
+            <span class="text-slate-200">${face.emoji} ${face.shortName}: ${face.name}</span>
+            <span class="${faceDone === qTiles.length ? 'text-emerald-400' : 'text-slate-400'}">${faceCorrect}/${qTiles.length} đúng</span>
+          </div>
+          <div class="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
+            <div class="h-full ${face.barColor} transition-all duration-500" style="width: ${pct}%"></div>
+          </div>
+        `;
+        row.addEventListener('click', () => rotateCubeToFace(face));
+        listEl.appendChild(row);
+      });
+    }
+
+    // =========================================================================
+    // 6. 3D DRAG / TOUCH ROTATION
+    // =========================================================================
+    let isDragging = false;
+    let wasDragging = false;
+    let startX = 0;
+    let startY = 0;
+
+    function initCubeDrag() {
+      const scene = document.getElementById('rubikScene');
+      const cube = document.getElementById('rubikCube');
+
+      const onStart = (x, y) => {
+        isDragging = true;
+        wasDragging = false;
+        startX = x;
+        startY = y;
+        cube.classList.add('dragging');
+      };
+
+      const onMove = (x, y) => {
+        if (!isDragging) return;
+        const dx = x - startX;
+        const dy = y - startY;
+        if (Math.abs(dx) > 4 || Math.abs(dy) > 4) wasDragging = true;
+        gameState.rotY += dx * 0.55;
+        gameState.rotX -= dy * 0.55;
+        startX = x;
+        startY = y;
+        cube.style.transform = `rotateX(${gameState.rotX}deg) rotateY(${gameState.rotY}deg)`;
+      };
+
+      const onEnd = () => {
+        if (!isDragging) return;
+        isDragging = false;
+        cube.classList.remove('dragging');
+        setTimeout(() => { wasDragging = false; }, 60);
+      };
+
+      scene.addEventListener('mousedown', (e) => onStart(e.clientX, e.clientY));
+      window.addEventListener('mousemove', (e) => onMove(e.clientX, e.clientY));
+      window.addEventListener('mouseup', onEnd);
+
+      scene.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 1) onStart(e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: true });
+      window.addEventListener('touchmove', (e) => {
+        if (isDragging && e.touches.length === 1) onMove(e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: true });
+      window.addEventListener('touchend', onEnd);
+    }
+
+    // =========================================================================
+    // 7. QUESTION MODAL & ANSWERING LOGIC
+    // =========================================================================
+    function openQuestionModal(faceId, tileIdx) {
+      const face = FACES.find(f => f.id === faceId);
+      const tile = gameState.tiles[faceId][tileIdx];
+      if (!tile || tile.status !== 'unsolved') return;
+
+      gameState.activeQuestionRef = { faceId, tileIdx };
+
+      const badge = document.getElementById('qModalTopicBadge');
+      badge.className = `px-3 py-1 rounded-full text-xs font-extrabold border ${face.badgeStyle}`;
+      badge.textContent = `${face.emoji} ${face.name}`;
+
+      document.getElementById('qModalText').innerHTML = tile.question.q;
+
+      const visualEl = document.getElementById('qModalVisual');
+      if (tile.question.visual) {
+        visualEl.innerHTML = tile.question.visual;
+        visualEl.classList.remove('hidden');
+      } else {
+        visualEl.innerHTML = '';
+        visualEl.classList.add('hidden');
+      }
+
+      const optsEl = document.getElementById('qModalOptions');
+      optsEl.innerHTML = '';
+      const letters = ['A', 'B', 'C', 'D'];
+      tile.question.options.forEach((opt, i) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'opt-btn text-left p-3.5 rounded-2xl bg-slate-800/80 hover:bg-indigo-600/30 border border-white/10 hover:border-indigo-400 text-sm sm:text-base font-semibold text-white transition-all flex items-center gap-3';
+        btn.innerHTML = `<span class="w-7 h-7 rounded-lg bg-slate-900 border border-white/15 flex items-center justify-center text-xs font-black text-indigo-300 shrink-0">${letters[i]}</span><span>${opt}</span>`;
+        btn.addEventListener('click', () => handleAnswer(i));
+        optsEl.appendChild(btn);
+      });
+
+      document.getElementById('qModalFeedback').classList.add('hidden');
+      document.getElementById('qModalFooter').classList.add('hidden');
+      document.getElementById('questionModal').classList.remove('hidden');
+    }
+
+    function handleAnswer(selectedIndex) {
+      const ref = gameState.activeQuestionRef;
+      if (!ref) return;
+      const tile = gameState.tiles[ref.faceId][ref.tileIdx];
+      if (tile.status !== 'unsolved') return;
+
+      const isCorrect = selectedIndex === tile.question.answer;
+      const optBtns = document.querySelectorAll('#qModalOptions .opt-btn');
+
+      optBtns.forEach((btn, idx) => {
+        btn.disabled = true;
+        btn.classList.remove('hover:bg-indigo-600/30', 'hover:border-indigo-400');
+        if (idx === tile.question.answer) {
+          btn.classList.add('bg-emerald-600/35', 'border-emerald-400', 'text-emerald-100');
+        } else if (idx === selectedIndex && !isCorrect) {
+          btn.classList.add('bg-rose-600/35', 'border-rose-400', 'text-rose-100');
+        } else {
+          btn.classList.add('opacity-50');
+        }
+      });
+
+      const fbBox = document.getElementById('qModalFeedback');
+      const fbTitle = document.getElementById('qFeedbackTitle');
+      const fbExplain = document.getElementById('qFeedbackExplain');
+
+      if (isCorrect) {
+        tile.status = 'correct';
+        gameState.streak++;
+        if (gameState.streak > gameState.maxStreak) gameState.maxStreak = gameState.streak;
+        const bonus = (gameState.streak - 1) * 20;
+        gameState.score += 100 + bonus;
+        playSound('correct');
+
+        fbBox.className = 'rounded-2xl p-4 mb-4 text-sm bg-emerald-500/15 border border-emerald-400/40';
+        fbTitle.className = 'font-extrabold mb-1 text-emerald-300';
+        fbTitle.textContent = bonus > 0 ? `✅ Chính xác! +${100 + bonus} điểm (Chuỗi ${gameState.streak} 🔥)` : '✅ Chính xác! +100 điểm';
+      } else {
+        tile.status = 'wrong';
+        gameState.streak = 0;
+        playSound('wrong');
+
+        fbBox.className = 'rounded-2xl p-4 mb-4 text-sm bg-rose-500/15 border border-rose-400/40';
+        fbTitle.className = 'font-extrabold mb-1 text-rose-300';
+        fbTitle.textContent = '❌ Chưa chính xác! Hãy xem lời giải bên dưới nhé:';
+      }
+
+      fbExplain.innerHTML = tile.question.explain;
+      fbBox.classList.remove('hidden');
+      document.getElementById('qModalFooter').classList.remove('hidden');
+
+      // Update tile visually with 3D flip
+      const tileEl = document.getElementById(`tile-${ref.faceId}-${ref.tileIdx}`);
+      if (tileEl) {
+        tileEl.classList.add('tile-flip');
+        setTimeout(() => {
+          renderCube();
+          updateHUD();
+        }, 280);
+      } else {
+        renderCube();
+        updateHUD();
+      }
+    }
+
+    function closeQuestionModal() {
+      document.getElementById('questionModal').classList.add('hidden');
+      gameState.activeQuestionRef = null;
+
+      // Check if all 12 questions answered
+      let allDone = true;
+      FACES.forEach((f) => {
+        gameState.tiles[f.id].forEach((t) => {
+          if (t.type === 'question' && t.status === 'unsolved') allDone = false;
+        });
+      });
+      if (allDone && gameState.active) {
+        finishGame();
+      }
+    }
+
+    async function finishGame() {
+      gameState.active = false;
+      if (gameState.timerInterval) clearInterval(gameState.timerInterval);
+
+      let correctCount = 0;
+      const totalCount = 12;
+      const topicBreakdown = {};
+
+      FACES.forEach((face) => {
+        const qTiles = gameState.tiles[face.id].filter(t => t.type === 'question');
+        const c = qTiles.filter(t => t.status === 'correct').length;
+        correctCount += c;
+        topicBreakdown[face.id] = { correct: c, total: qTiles.length };
+      });
+
+      const accuracy = Math.round((correctCount / totalCount) * 100);
+      playSound('win');
+      document.getElementById('rubikCube').classList.add('celebrating');
+
+      document.getElementById('sumScore').textContent = gameState.score;
+      document.getElementById('sumCorrect').textContent = `${correctCount}/${totalCount}`;
+      document.getElementById('sumAccuracy').textContent = `${accuracy}%`;
+      document.getElementById('sumTime').textContent = formatTime(gameState.elapsedSeconds);
+
+      const bdEl = document.getElementById('sumTopicBreakdown');
+      bdEl.innerHTML = FACES.map((face) => {
+        const stat = topicBreakdown[face.id];
+        return `
+          <div class="flex items-center justify-between bg-slate-900/70 px-3 py-2 rounded-xl border border-white/5">
+            <span class="font-semibold text-slate-200">${face.emoji} ${face.name}</span>
+            <span class="font-black ${stat.correct === stat.total ? 'text-emerald-400' : 'text-amber-300'}">${stat.correct}/${stat.total}</span>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('summaryModal').classList.remove('hidden');
+
+      // Save to Firestore Online
+      const record = {
+        studentName: gameState.studentName,
+        studentClass: gameState.studentClass,
+        examCode: gameState.examCode,
+        score: gameState.score,
+        correctCount,
+        totalCount,
+        accuracy,
+        elapsedSeconds: gameState.elapsedSeconds,
+        maxStreak: gameState.maxStreak,
+        topicBreakdown,
+        createdAt: Date.now()
+      };
+      await saveResultToFirestore(record);
+    }
+
+    function resetToStart() {
+      if (gameState.timerInterval) clearInterval(gameState.timerInterval);
+      gameState.active = false;
+      document.getElementById('summaryModal').classList.add('hidden');
+      document.getElementById('gameScreen').classList.add('hidden');
+      document.getElementById('startScreen').classList.remove('hidden');
+    }
+
+    // =========================================================================
+    // 8. TABS, LEADERBOARD & TEACHER DASHBOARD
+    // =========================================================================
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab-section').forEach(s => s.classList.add('hidden'));
+      document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+
+      document.querySelectorAll('.tab-btn').forEach(b => {
+        b.classList.remove('bg-indigo-600', 'text-white', 'shadow-md');
+        b.classList.add('text-slate-300');
+      });
+      const activeBtn = document.getElementById(`tabBtn-${tabName}`);
+      activeBtn.classList.add('bg-indigo-600', 'text-white', 'shadow-md');
+      activeBtn.classList.remove('text-slate-300');
+
+      if (tabName === 'leaderboard') renderLeaderboard();
+      if (tabName === 'teacher') renderTeacherDashboard();
+    }
+
+    function renderLeaderboard() {
+      const clsFilter = document.getElementById('lbFilterClass').value;
+      const examFilter = document.getElementById('lbFilterExam').value;
+      const tbody = document.getElementById('leaderboardBody');
+
+      let list = [...allResults];
+      if (clsFilter !== 'ALL') list = list.filter(r => r.studentClass === clsFilter);
+      if (examFilter !== 'ALL') list = list.filter(r => r.examCode === examFilter);
+
+      // Sort by score DESC, then elapsedSeconds ASC
+      list.sort((a, b) => (b.score - a.score) || (a.elapsedSeconds - b.elapsedSeconds));
+
+      if (list.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="py-10 text-center text-slate-400">Chưa có kết quả nào phù hợp bộ lọc.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = list.map((r, idx) => {
+        const rankBadge = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`;
+        return `
+          <tr class="hover:bg-white/5 transition-colors">
+            <td class="py-3 px-3 font-black ${idx < 3 ? 'text-lg' : 'text-slate-400'}">${rankBadge}</td>
+            <td class="py-3 px-3 font-bold text-white">${escapeHtml(r.studentName)}</td>
+            <td class="py-3 px-3 text-slate-300">Lớp ${escapeHtml(r.studentClass)}</td>
+            <td class="py-3 px-3"><span class="px-2 py-0.5 rounded-md bg-indigo-500/20 text-indigo-200 text-xs font-bold">${EXAM_LABELS[r.examCode] || 'Đề 1'}</span></td>
+            <td class="py-3 px-3 text-right font-black text-amber-400">${r.score}</td>
+            <td class="py-3 px-3 text-center font-bold text-emerald-400">${r.correctCount}/${r.totalCount || 12}</td>
+            <td class="py-3 px-3 text-right font-mono text-sky-300">${formatTime(r.elapsedSeconds || 0)}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderTeacherDashboard() {
+      const search = document.getElementById('teacherSearchInput').value.trim().toLowerCase();
+      const clsFilter = document.getElementById('teacherFilterClass').value;
+      const examFilter = document.getElementById('teacherFilterExam').value;
+
+      let list = [...allResults];
+      if (clsFilter !== 'ALL') list = list.filter(r => r.studentClass === clsFilter);
+      if (examFilter !== 'ALL') list = list.filter(r => r.examCode === examFilter);
+      if (search) list = list.filter(r => (r.studentName || '').toLowerCase().includes(search));
+
+      list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+      // Top stats
+      document.getElementById('statTotalAttempts').textContent = list.length;
+      const avgScore = list.length ? Math.round(list.reduce((s, r) => s + (r.score || 0), 0) / list.length) : 0;
+      const avgAcc = list.length ? Math.round(list.reduce((s, r) => s + (r.accuracy || 0), 0) / list.length) : 0;
+      document.getElementById('statAvgScore').textContent = avgScore;
+      document.getElementById('statAvgAccuracy').textContent = `${avgAcc}%`;
+
+      // Topic mastery chart
+      const chartEl = document.getElementById('teacherTopicChart');
+      chartEl.innerHTML = FACES.map((face) => {
+        let sumC = 0, sumT = 0;
+        list.forEach((r) => {
+          if (r.topicBreakdown && r.topicBreakdown[face.id]) {
+            sumC += r.topicBreakdown[face.id].correct || 0;
+            sumT += r.topicBreakdown[face.id].total || 0;
+          }
+        });
+        const pct = sumT ? Math.round((sumC / sumT) * 100) : 0;
+        return `
+          <div class="bg-slate-900/60 p-3.5 rounded-2xl border border-white/5">
+            <div class="flex justify-between text-xs font-bold mb-1.5">
+              <span class="text-slate-200">${face.emoji} ${face.shortName}: ${face.name}</span>
+              <span class="${pct >= 70 ? 'text-emerald-400' : pct >= 40 ? 'text-amber-300' : 'text-rose-400'}">${pct}%</span>
+            </div>
+            <div class="w-full h-2.5 rounded-full bg-slate-800 overflow-hidden">
+              <div class="h-full ${face.barColor} transition-all duration-500" style="width: ${pct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // Table body
+      const tbody = document.getElementById('teacherTableBody');
+      if (list.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="8" class="py-10 text-center text-slate-400">Chưa có dữ liệu học sinh phù hợp.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = '';
+      list.forEach((r) => {
+        const dt = r.createdAt ? new Date(r.createdAt).toLocaleString('vi-VN') : '—';
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-white/5 transition-colors';
+        tr.innerHTML = `
+          <td class="py-3 px-3 text-xs text-slate-400 whitespace-nowrap">${dt}</td>
+          <td class="py-3 px-3 font-bold text-white">${escapeHtml(r.studentName)}</td>
+          <td class="py-3 px-3 text-slate-300">Lớp ${escapeHtml(r.studentClass)}</td>
+          <td class="py-3 px-3"><span class="px-2 py-0.5 rounded-md bg-indigo-500/20 text-indigo-200 text-xs font-bold">${EXAM_LABELS[r.examCode] || 'Đề 1'}</span></td>
+          <td class="py-3 px-3 text-right font-black text-amber-400">${r.score}</td>
+          <td class="py-3 px-3 text-center font-bold text-emerald-400">${r.correctCount}/${r.totalCount || 12}</td>
+          <td class="py-3 px-3 text-right font-mono text-sky-300">${formatTime(r.elapsedSeconds || 0)}</td>
+          <td class="py-3 px-3 text-center"></td>
+        `;
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/40 text-rose-300 text-xs font-bold transition-all';
+        delBtn.textContent = '🗑️';
+        delBtn.addEventListener('click', () => {
+          openConfirmModal(
+            'Xóa kết quả học sinh?',
+            `Bạn có chắc chắn muốn xóa bài làm của "${r.studentName}" không?`,
+            () => deleteResultFromFirestore(r.id)
+          );
+        });
+        tr.lastElementChild.appendChild(delBtn);
+        tbody.appendChild(tr);
+      });
+    }
+
+    function exportCSV() {
+      const headers = ['Thời gian nộp', 'Họ và tên', 'Lớp', 'Mã đề', 'Điểm', 'Số câu đúng', 'Tổng số câu', 'Tỷ lệ đúng (%)', 'Thời gian làm (giây)'];
+      const rows = allResults.map((r) => [
+        r.createdAt ? new Date(r.createdAt).toLocaleString('vi-VN') : '',
+        `"${(r.studentName || '').replace(/"/g, '""')}"`,
+        r.studentClass || '',
+        EXAM_LABELS[r.examCode] || 'Đề 1',
+        r.score || 0,
+        r.correctCount || 0,
+        r.totalCount || 12,
+        r.accuracy || 0,
+        r.elapsedSeconds || 0
+      ]);
+
+      const csvContent = '\uFEFF' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Ket_Qua_Rubik_Toan_6_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    // =========================================================================
+    // 9. CUSTOM CONFIRM MODAL
+    // =========================================================================
+    function openConfirmModal(title, message, onOk) {
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmMessage').textContent = message;
+      confirmCallback = onOk;
+      document.getElementById('confirmModal').classList.remove('hidden');
+    }
+
+    function closeConfirmModal() {
+      document.getElementById('confirmModal').classList.add('hidden');
+      confirmCallback = null;
+    }
+
+    // =========================================================================
+    // 10. WIRE ALL EVENT LISTENERS ON DOM READY (ZERO INLINE ONCLICK ERRORS)
+    // =========================================================================
+    function initApp() {
+      // Navigation tabs
+      document.getElementById('tabBtn-play').addEventListener('click', () => switchTab('play'));
+      document.getElementById('tabBtn-leaderboard').addEventListener('click', () => switchTab('leaderboard'));
+      document.getElementById('tabBtn-teacher').addEventListener('click', () => switchTab('teacher'));
+
+      // Sound toggle
+      document.getElementById('soundToggleBtn').addEventListener('click', () => {
+        soundEnabled = !soundEnabled;
+        document.getElementById('soundToggleBtn').textContent = soundEnabled ? '🔊' : '🔇';
+      });
+
+      // Tab 1: Direct Online Switch & Inline Firebase Config (NO PIN)
+      document.getElementById('btnEnableOnline').addEventListener('click', async () => {
+        const connected = await connectOnline(true);
+        if (!connected) {
+          openInlineFirebasePanel();
+        }
+      });
+
+      document.getElementById('btnCloseInlineFb').addEventListener('click', () => {
+        document.getElementById('inlineFirebasePanel').classList.add('hidden');
+      });
+
+      document.getElementById('btnClearInlineFb').addEventListener('click', () => {
+        localStorage.removeItem(CUSTOM_FB_KEY);
+        document.getElementById('inlineFirebaseInput').value = '';
+        const msg = document.getElementById('inlineFbMsg');
+        msg.className = 'text-xs font-semibold text-amber-300';
+        msg.textContent = 'Đã xóa cấu hình cũ. Đang tải lại...';
+        msg.classList.remove('hidden');
+        setTimeout(() => location.reload(), 600);
+      });
+
+      document.getElementById('btnSaveInlineFb').addEventListener('click', async () => {
+        const raw = document.getElementById('inlineFirebaseInput').value.trim();
+        const msg = document.getElementById('inlineFbMsg');
+        try {
+          const parsed = JSON.parse(raw);
+          if (!parsed.apiKey || !parsed.projectId) {
+            throw new Error('Thiếu apiKey hoặc projectId');
+          }
+          localStorage.setItem(CUSTOM_FB_KEY, JSON.stringify(parsed));
+          msg.className = 'text-xs font-semibold text-emerald-400';
+          msg.textContent = '✅ Đã lưu cấu hình! Đang kết nối Online...';
+          msg.classList.remove('hidden');
+          await connectOnline(false);
+        } catch (e) {
+          msg.className = 'text-xs font-semibold text-rose-400';
+          msg.textContent = '❌ JSON không hợp lệ! Vui lòng kiểm tra lại đoạn firebaseConfig.';
+          msg.classList.remove('hidden');
+        }
+      });
+
+      // Start form
+      document.getElementById('startForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (!isOnlineMode) return;
+        const name = document.getElementById('studentNameInput').value.trim();
+        const cls = document.getElementById('studentClassSelect').value;
+        const examCode = document.querySelector('input[name="examCode"]:checked').value;
+        if (!name) return;
+        startNewGame(name, cls, examCode);
+      });
+
+      // Gameplay controls
+      document.getElementById('btnFinishEarly').addEventListener('click', () => {
+        openConfirmModal(
+          'Nộp bài sớm?',
+          'Các câu chưa trả lời sẽ không được tính điểm. Bạn có chắc muốn nộp bài ngay bây giờ?',
+          () => finishGame()
+        );
+      });
+
+      document.getElementById('qModalCloseBtn').addEventListener('click', closeQuestionModal);
+      document.getElementById('qModalContinueBtn').addEventListener('click', closeQuestionModal);
+
+      // Summary modal controls
+      document.getElementById('btnPlayAgain').addEventListener('click', resetToStart);
+      document.getElementById('btnViewLeaderboard').addEventListener('click', () => {
+        resetToStart();
+        switchTab('leaderboard');
+      });
+
+      // Confirm modal controls
+      document.getElementById('confirmCancelBtn').addEventListener('click', closeConfirmModal);
+      document.getElementById('confirmOkBtn').addEventListener('click', () => {
+        const cb = confirmCallback;
+        closeConfirmModal();
+        if (cb) cb();
+      });
+
+      // Leaderboard filters
+      document.getElementById('lbFilterClass').addEventListener('change', renderLeaderboard);
+      document.getElementById('lbFilterExam').addEventListener('change', renderLeaderboard);
+
+      // Teacher PIN & filters
+      document.getElementById('teacherPinForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const pin = document.getElementById('teacherPinInput').value.trim();
+        if (pin === TEACHER_PIN) {
+          document.getElementById('teacherPinLock').classList.add('hidden');
+          document.getElementById('teacherDashboard').classList.remove('hidden');
+          document.getElementById('teacherPinError').classList.add('hidden');
+          renderTeacherDashboard();
+        } else {
+          document.getElementById('teacherPinError').classList.remove('hidden');
+        }
+      });
+
+      document.getElementById('teacherSearchInput').addEventListener('input', renderTeacherDashboard);
+      document.getElementById('teacherFilterClass').addEventListener('change', renderTeacherDashboard);
+      document.getElementById('teacherFilterExam').addEventListener('change', renderTeacherDashboard);
+      document.getElementById('btnExportCsv').addEventListener('click', exportCSV);
+
+      // Init 3D cube drag & auto-connect Online
+      initCubeDrag();
+      connectOnline(false);
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initApp);
+    } else {
+      initApp();
+    }
+  </script>
+</body>
+</html>
